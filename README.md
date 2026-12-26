@@ -1,11 +1,23 @@
-# HarnessOS · Mac mini 首发手册
+# HarnessOS
+
+面向常驻 AI 应用和公共服务的本地工作台。首版优先支持 Mac mini。打开服务目录，查看每个应用正在做什么、产出了什么，以及哪些任务需要处理。
+
+![HarnessOS 服务目录原型](prototype/HOS.png)
+
+## Fork 与扩展
+
+欢迎在 GitHub 上 Fork 本仓库，在自己的分支中扩展服务模板、One Page 示例和适配器。可从 [页面协议](docs/09-onepage.md) 和 [示例快照](examples/onepage.json) 入手。修改后运行 `python3 tools/check.py`，希望贡献回主仓库时请提交 Pull Request，附上脱敏样例和测试结果。
+
+社区插件市场属于后续规划，具体分发方式待定。项目采用 [MIT 许可证](LICENSE)，再分发请保留版权和许可声明。原型中的 Lucide 图标另见 [图标许可](prototype/LUCIDE-LICENSE.txt)。
+
+## Mac mini 首发手册
 
 **Codex 开发入口**　[Skill、MCP 与离线验收](docs/10-codex.md) 已随包提供。开发中心可以导入 report.json。
 **HOS / 0.1 设计基线 · 待开发**　首个交付物是一个能从 Mac mini 登录环境启动、独立于 OpenClaw 网关完成一项工作、且能安全退回旧流程的服务。成功的标志是同一份输入得出可核对的结果，生产副作用只发生一次，用户在看板里能解释它的状态和开销。
 
 ## 从这里开始
 
-1. 项目负责人把本目录作为新仓库根或合入现有仓库，先核对已有指令。给 Swarm 协调者发送 [首轮提示词](swarm/START.md)。本包未绑定任何 Swarm 产品。
+1. 先阅读 [仓库协作约定](AGENTS.md)。给 Swarm 协调者发送 [首轮提示词](swarm/START.md)。本包未绑定任何 Swarm 产品。
 2. 首批只并行 **A01 契约、A02 Mac 探针、A03 服务盘点、A04 验收夹具**。有源码才能盘点，有真机才能验证登录域。缺失时记录阻塞和替代夹具，其他线继续。
 3. 拿到第一张服务卡后决定选常驻进程还是定时任务。先用临时目录跑无副作用样本，比较结果，再安排单写者切换演练。
 4. 发布负责人查看 [测试手册](docs/06-testing.md) 和 [验收报告模板](templates/release.md)。未执行的测试一律记 NOT RUN。
