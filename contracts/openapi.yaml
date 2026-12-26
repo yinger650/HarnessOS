@@ -1,0 +1,298 @@
+openapi: 3.1.0
+info:
+  title: HarnessOS local control API
+  version: 1.0.0
+  description: |
+    Local transport only. Authenticate peers by UID on the Unix socket or by a
+    same-origin browser session with CSRF validation on writes. Scope mutation
+    keys to the actor and retain results for at least 24 hours. Replay the same
+    request before checking revision, reject different requests with 409.
+servers: [{url: /api/v1}]
+security: [{session: []}]
+x-local-auth: Unix socket peer UID
+paths:
+  /validate:
+    post:
+      operationId: validate
+      description: Validate without registering or launching a process.
+      requestBody: {$ref: '#/components/requestBodies/Manifest'}
+      responses:
+        '200': {description: Validation result, content: {application/json: {schema: {$ref: '#/components/schemas/Validation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /services:
+    get:
+      operationId: listServices
+      parameters: [{name: cursor, in: query, schema: {type: string}}]
+      responses:
+        '200': {description: Visible services, content: {application/json: {schema: {$ref: '#/components/schemas/ServiceList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: inspectService
+      responses:
+        '200': {description: Current and active revision, content: {application/json: {schema: {$ref: '#/components/schemas/ServiceView'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: apply
+      description: |
+        Require exactly one of If-None-Match for create or If-Match for update.
+        The manifest ID must match the path. Register without starting.
+      parameters:
+        - {$ref: '#/components/parameters/Key'}
+        - {name: If-None-Match, in: header, schema: {const: '*'}}
+        - {name: If-Match, in: header, schema: {type: string, minLength: 1}}
+      requestBody: {$ref: '#/components/requestBodies/Manifest'}
+      responses:
+        '200': {$ref: '#/components/responses/Applied'}
+        '201': {$ref: '#/components/responses/Applied'}
+        '409': {$ref: '#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: unregister
+      description: Require stopped and unreferenced service. Retain data and audit records.
+      parameters: &mutation
+        - {$ref: '#/components/parameters/Key'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Unregistered}
+        '409': {$ref: '#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}/actions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: act
+      parameters: *mutation
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Action'}}}
+      responses:
+        '202': {description: Queued, content: {application/json: {schema: {$ref: '#/components/schemas/Accepted'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /operations/{op}:
+    get:
+      operationId: getOperation
+      parameters: [{name: op, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Operation state, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}/one-page:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: readPage
+      parameters: [{name: If-None-Match, in: header, schema: {type: string}}]
+      responses:
+        '200':
+          description: Last allowed snapshot. The host owns freshness and revision.
+          headers: {ETag: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Page'}}}
+        '304': {description: Unchanged}
+        '403': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}/override:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    put:
+      operationId: setAlertOverride
+      parameters: *mutation
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Override'}}}
+      responses:
+        '200': {description: Alert threshold only, content: {application/json: {schema: {$ref: '#/components/schemas/Expiry'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}/logs:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: readLogs
+      parameters: [{name: tail, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}]
+      responses:
+        '200': {description: Redacted logs, content: {application/json: {schema: {$ref: '#/components/schemas/Logs'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /services/{id}/metrics:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: readMetrics
+      parameters: [{name: window, in: query, schema: {type: string, default: 1h}}]
+      responses:
+        '200': {description: Sample window, content: {application/json: {schema: {$ref: '#/components/schemas/Metrics'}}}}
+        default: {$ref: '#/components/responses/Error'}
+  /events:
+    get:
+      operationId: events
+      parameters: [{name: Last-Event-ID, in: header, schema: {type: string}}]
+      responses:
+        '200':
+          description: SSE using sequence ID. Emit reset outside retention. page.changed carries serviceId and revision only.
+          content: {text/event-stream: {schema: {type: string}}}
+        default: {$ref: '#/components/responses/Error'}
+  /system:
+    get:
+      operationId: doctor
+      responses:
+        '200': {description: Redacted diagnostics, content: {application/json: {schema: {$ref: '#/components/schemas/System'}}}}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: hos_session}
+  parameters:
+    Key:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: {type: string, minLength: 1}
+    Revision:
+      in: header
+      name: If-Match
+      required: true
+      schema: {type: string, minLength: 1}
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+  requestBodies:
+    Manifest:
+      required: true
+      content: {application/json: {schema: {$ref: './service.schema.json'}}}
+  responses:
+    Applied:
+      description: Registered revision
+      content: {application/json: {schema: {$ref: '#/components/schemas/Applied'}}}
+    Error:
+      description: Request rejected. 400 invalid input, 401 or 403 access denied, 404 absent, 409 conflict, 412 stale revision, 422 unsupported, 429 limited, 503 unavailable.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Failure'}}}
+  schemas:
+    Action:
+      type: object
+      required: [action]
+      properties:
+        action: {enum: [start, stop, restart, run]}
+        expectedRunId: {type: string, minLength: 1}
+        logicalKey: {type: string, minLength: 1}
+      additionalProperties: false
+      if: {properties: {action: {const: run}}}
+      then: {required: [logicalKey]}
+      else: {not: {required: [logicalKey]}}
+    Accepted:
+      type: object
+      required: [operationId]
+      properties: {operationId: {type: string}}
+    Operation:
+      type: object
+      required: [operationId, state]
+      properties:
+        operationId: {type: string}
+        state: {enum: [pending, succeeded, failed]}
+        runId: {type: string}
+        error: {$ref: '#/components/schemas/Problem'}
+    Applied:
+      type: object
+      required: [id, revision, digest]
+      properties: {id: {type: string}, revision: {type: integer, minimum: 1}, digest: {type: string}}
+    Validation:
+      type: object
+      required: [valid, warnings, fieldErrors]
+      properties:
+        valid: {type: boolean}
+        warnings: {type: array, items: {type: string}}
+        fieldErrors: {type: array, items: {type: string}}
+    ServiceList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ServiceView'}}
+        nextCursor: {type: string}
+    ServiceView:
+      type: object
+      required: [id, kind, revision, desired, observed, health, capabilities]
+      properties:
+        id: {type: string}
+        kind: {enum: [worker, job, managed]}
+        revision: {type: integer}
+        activeRevision: {type: integer}
+        desired: {enum: [running, stopped, enabled, disabled, observed]}
+        observed: {enum: [stopped, starting, running, stopping, backoff, failed, unknown, idle, succeeded, available, unavailable]}
+        health: {enum: [healthy, degraded, unknown]}
+        pid: {type: integer}
+        runId: {type: string}
+        capabilities: {type: array, items: {type: string}}
+        sample: {$ref: '#/components/schemas/Sample'}
+        page: {$ref: '#/components/schemas/PageSummary'}
+    PageSummary:
+      type: object
+      required: [source, revision, freshness]
+      properties: &metadata
+        source: {enum: [native, adapter, fallback]}
+        revision: {type: integer}
+        freshness: {enum: [waiting, fresh, stale, history, error]}
+        receivedAt: {type: string, format: date-time}
+        state: {enum: [idle, working, needs_review, blocked, succeeded, failed]}
+        title: {type: string}
+    Page:
+      type: object
+      required: [source, revision, freshness, snapshot]
+      properties:
+        <<: *metadata
+        snapshot: {oneOf: [{$ref: './onepage.schema.json'}, {type: 'null'}]}
+    Problem:
+      type: object
+      required: [code, message, retryable, requestId]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        retryable: {type: boolean}
+        requestId: {type: string}
+        details: {type: object}
+    Failure:
+      type: object
+      required: [error]
+      properties: {error: {$ref: '#/components/schemas/Problem'}}
+    Sample:
+      type: object
+      required: [at, scope, stale, cpuPct, rssBytes]
+      properties:
+        at: {type: string, format: date-time}
+        scope: {type: string}
+        stale: {type: boolean}
+        cpuPct: {type: [number, 'null']}
+        rssBytes: {type: [integer, 'null']}
+        reason: {type: string}
+    Metrics:
+      type: object
+      required: [samples, scope, stale]
+      properties:
+        samples: {type: array, items: {$ref: '#/components/schemas/Sample'}}
+        scope: {type: string}
+        stale: {type: boolean}
+    Override:
+      type: object
+      required: [rssMiB, ttlSeconds]
+      properties:
+        rssMiB: {type: integer, minimum: 1, maximum: 1048576}
+        ttlSeconds: {type: integer, minimum: 60, maximum: 86400}
+      additionalProperties: false
+    Expiry:
+      type: object
+      required: [mode, expiresAt]
+      properties: {mode: {const: alert}, expiresAt: {type: string, format: date-time}}
+    Logs:
+      type: object
+      required: [lines]
+      properties: {lines: {type: array, items: {type: string}}, nextCursor: {type: string}}
+    System:
+      type: object
+      required: [version, capabilities, host, storage, clock, recentErrors]
+      properties:
+        version: {type: string}
+        capabilities: {type: array, items: {type: string}}
+        host: {type: object}
+        storage: {type: object}
+        clock: {type: string, format: date-time}
+        recentErrors: {type: array, items: {$ref: '#/components/schemas/Problem'}}

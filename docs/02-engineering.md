@@ -17,7 +17,25 @@
 
 仅 control 能改期望状态。API、CLI 和 UI 均不直接向 PID 发信号。每服务串行命令队列，跨服务限制并发。运行、时钟、探针、存储和外部输出均经可替换接口。外部适配器分 Detect、Inspect、Health、Metrics、可选 Control，先检查 capabilities。禁止通过导入 YAML 执行 shell 片段。
 
-## 开发者从空仓到第一条竖向流程
+## A01 已提供的离线入口
+
+使用 go.mod 中的 Go 1.26.12、.node-version 中的 Node 24.22.3 与 Python 3.12。避免使用同名的棋类游戏程序，先检查 go version。开发使用虚拟环境，依赖来自固定版本和锁文件。
+
+~~~sh
+python3 -m venv .venv
+. .venv/bin/activate
+make bootstrap
+make generate
+make check BASE=origin/main
+make smoke
+dist/hos validate examples/worker.yaml
+~~~
+
+`make integration` 验证 OpenAPI、清单、两个命令和生成代码，`make web-test` 只做 TypeScript 编译与协议往返。生成到 contracts/types.gen.go、contracts/types.gen.ts 和 tests/examples.gen.ts，禁止手改。协议源文件有改动时执行 make generate 并提交差异。CI 核对干净检出、静态检查、实际用例、macOS 原生构建与 CLI 冒烟。make mac-test 仅适用于 Darwin 构建机，不能代替 T03。make package 产生当前架构的本地开发包，不签名或上传。
+
+`hos validate FILE` 输出脱敏 JSON，成功退出 0，无效输入退出 2。只验证单文件大小、语法、清单 Schema 和自依赖。不会启动服务、打开网络、解析秘密或修改状态。路径只做词法检查，可信可执行文件、权限、实际依赖、适配器与端口由注册阶段复核。hosd 目前只支持 --version。B05 合并后接手 cmd/hos 和 cmd/hosd 中的运行入口，不得绕过控制面直接操作进程。A01 继续维护契约、生成器和构建目标。
+
+## 后续里程碑的完整目标
 
 1. 安装 Git、固定版本 Go 和 Node LTS、Xcode Command Line Tools，确认 go env GOARCH 与目标架构。A01 创建目标 make bootstrap（锁文件安装）、generate（从契约生成）、check（格式、静态检查及单测）、integration、web-test、build、smoke、mac-test、package。CI 每次从空缓存可重建。
 2. make build 先跑前端类型检查与生产构建再嵌入，生成 dist/hos 和 dist/hosd。开发热更新走同源代理，禁止通配 CORS。开发数据不得与登录实例共用。
