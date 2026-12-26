@@ -8,13 +8,20 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
-import yaml
+from knowledge import draft
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from validate import REF, check, load, validate
 
 HERE = Path(__file__).resolve().parent
 tests = []
+stage = '清单校验'
+
+
+def structured(response):
+    if response.isError or not isinstance(response.structuredContent, dict):
+        raise RuntimeError('MCP tool error or missing structuredContent')
+    return response.structuredContent
 
 
 def verify(label, ok):
@@ -24,22 +31,33 @@ def verify(label, ok):
 
 
 async def bridge(manifest, raw):
+    global stage
+    stage = 'MCP 握手'
     config = StdioServerParameters(command=sys.executable, args=[str(HERE / 'bridge.py')])
     async with stdio_client(config) as (reader, writer):
         async with ClientSession(reader, writer) as client:
             await client.initialize()
             tools = {t.name for t in (await client.list_tools()).tools}
-            verify("MCP 握手与工具清单", tools == {'hos_capabilities','hos_get_spec','hos_get_template','hos_validate'})
+            stage = 'MCP 工具与知识库'
+            case = await client.call_tool('hos_search_knowledge', {'query': 'KB-mcp-result'})
+            expected_tools = {'hos_capabilities', 'hos_get_spec', 'hos_get_template',
+                              'hos_validate', 'hos_search_knowledge'}
+            hits = structured(case)['matches']
+            verify("MCP 握手与工具清单", tools == expected_tools and hits
+                   and hits[0]['id'] == 'KB-mcp-result')
+            stage = 'MCP 能力'
             cap = await client.call_tool("hos_capabilities", {})
-            verify("只读能力", cap.structuredContent['mode'] == 'contracts-only')
+            verify("只读能力", structured(cap)['mode'] == 'contracts-only')
+            stage = 'MCP 契约'
             schema = await client.call_tool("hos_get_spec", {"kind":"onepage"})
-            verify("契约一致", schema.structuredContent == json.loads((REF/'onepage.schema.json').read_text()))
+            verify("契约一致", structured(schema) == json.loads((REF/'onepage.schema.json').read_text()))
+            stage = 'MCP 模板'
             template = await client.call_tool("hos_get_template", {"kind":"job"})
             verify("模板一致", template.content[0].text == manifest)
+            stage = 'MCP 校验'
             for expected, page in [(True,raw),(False,raw.replace('digest-shadow','wrong-id'))]:
                 res = await client.call_tool("hos_validate", {"manifest_yaml":manifest,"snapshot":json.loads(page)})
-                if res.isError: raise RuntimeError(res.content[0].text)
-                verify("MCP 合法页面" if expected else "MCP 拒绝身份不符", res.structuredContent["valid"] is expected)
+                verify("MCP 合法页面" if expected else "MCP 拒绝身份不符", structured(res)["valid"] is expected)
 
 
 def job(root):
@@ -51,6 +69,8 @@ def job(root):
            and not validate(manifest+'id: bad\n')['valid'])
     demo = ['本地模型调度','事件去重','本地模型调度']
     def run(name, records, rc, state, folder='output'):
+        global stage
+        stage = name
         data = root / folder
         data.mkdir(exist_ok=True)
         (data / 'input.json').write_text(json.dumps(records))
@@ -88,8 +108,15 @@ if __name__ == '__main__':
     try:
         with tempfile.TemporaryDirectory() as tmp:
             frame = job(Path(tmp))
+        stage = '产物写入'
         (out/'onepage.json').write_text(json.dumps(frame,ensure_ascii=False,indent=2))
         report.update(passed=True, snapshot=frame)
+    except Exception as exc:
+        error = type(exc).__name__
+        report['failure'] = {'stage': stage, 'error': error}
+        facts = f"UTC {report['at']} · 内置离线自检 · {stage} · {error} · 已记录 {len(tests)} 项检查"
+        draft(out/'review.md', facts)
+        raise
     finally:
         (out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print(f'PASS {len(tests)} checks: {out}/report.json')

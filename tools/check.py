@@ -1,5 +1,5 @@
 """Validate documentation examples, references and release traceability."""
-import csv, json, re, graphlib
+import csv, json, re, graphlib, os
 from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator as Validator
@@ -31,7 +31,15 @@ for f in ('worker','job','managed'):
     for patch in [{'id':'../oops'},{'apiVersion':'bad'},{'unknown':1},
                   {'argv':['relative']} if f!='managed' else {'argv':['/bin/echo']}]:
         assert not v.is_valid({**data,**patch}),patch
-for p in root.rglob('*.md'):
+def documentation():
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in {'.git', '.venv', 'node_modules', 'dist', 'evidence'}]
+        for file in files:
+            path = Path(folder) / file
+            if file.endswith('.md') and not path.is_symlink():
+                yield path
+
+for p in documentation():
     for link in re.findall(r'\]\(([^)]+)\)',p.read_text()):
         if '://' not in link:
             assert (p.parent/link.split('#')[0]).exists(),(p,link)

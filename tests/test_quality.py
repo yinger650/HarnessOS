@@ -58,11 +58,19 @@ class GateTest(unittest.TestCase):
         self.write(case, '# KB-calc 预算偏差\n' + ''.join(
             f'\n## {name}\n已实测，结果与声明一致。\n' for name in quality.SECTIONS))
         self.assertTrue(self.gate(fix))
-        with (self.root / case).open('a') as f:
-            f.write(self.test+'::test_calc\n')
+        self.write(case, (self.root / case).read_text().replace(
+            '## 回归验证', '## 回归验证\n' + self.test+'::test_calc'))
         self.assertEqual(self.gate(fix), [])
         self.changed.remove(case)
         self.assertTrue(self.gate(fix))
+
+    def test_other_test_or_comment_is_not_enough(self):
+        self.write(self.record, '- kind: feature\n  behavior: 新功能\n  sources: [internal/service.py]\n  tests: [tests/test_service.py::test_calc]\n')
+        before = {self.test: 'def test_calc(): assert calc() == 2  # old\n'}
+        self.write(self.test, 'def test_calc(): assert calc() == 2\ndef test_unrelated(): pass')
+        self.assertTrue(quality.evaluate(self.root, self.changed, previous=before))
+        self.write(self.test, 'def test_calc(): assert calc() == 3')
+        self.assertEqual(quality.evaluate(self.root, self.changed, previous=before), [])
 
     def test_draft_cannot_count_as_verified(self):
         case = str(quality.KB / 'KB-demo.md')

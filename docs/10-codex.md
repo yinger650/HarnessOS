@@ -39,12 +39,17 @@ $hos-service 请调用 hos_capabilities 报告模式，用 hos_get_spec 读 onep
 
 | 工具 | 输入 | 期望结果 |
 |---|---|---|
+| hos_search_knowledge | query 为脱敏错误短语或 KB 编号 | 最多三条随包复盘及防错规则 |
 | hos_capabilities | 无 | mode=contracts-only，runtime 和 deploy 均为 false |
 | hos_get_spec | kind 为 service 或 onepage | JSON Schema |
 | hos_get_template | kind 为 worker、job 或 onepage | 只读样例文本 |
 | hos_validate | manifest_yaml 字符串，snapshot 可选 JSON 对象 | valid、errors，核对 AI 身份和服务 ID |
 
 工具使用 stdio，Codex 启动同机 Python 子进程，无需常驻服务、API Key 或开放端口。远程云端 Codex 读取的是它所在环境的文件，不能经此配置控制另一台 Mac。不要将私有数据、令牌和个人文件交给模型。卸载只删除自己新增的项，执行 codex mcp remove hos-dev。项目移动后需更新绝对路径，版本升级后重启会话。
+
+## 遇到问题
+
+先读 [故障知识库](../knowledge/README.md)。内置自检的 15 项中，握手检查同时验证知识库检索。自检启动后异常退出时检查输出目录里的 review.md。手动查询可运行 python3 .agents/skills/hos-service/scripts/knowledge.py search "structuredContent"。工具包升级后重新打开 Codex 会话。
 
 ## 从样例到 OpenClaw 真实服务
 

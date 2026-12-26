@@ -1,0 +1,41 @@
+name: 报告使用或测试问题
+description: 记录最小复现，修复时补齐原因、改动和回归证据
+title: "[问题] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开仓库。只提交脱敏内容。不要粘贴真实输入、原始日志、凭据、完整路径或未披露的安全漏洞。未知原因先留空，复盘规则见 knowledge/README.md。
+  - type: dropdown
+    id: source
+    attributes:
+      label: 发现渠道
+      options: [开发调试, 自动化测试, 手工验收, 用户使用, 运行告警]
+    validations:
+      required: true
+  - type: input
+    id: scope
+    attributes:
+      label: 组件、版本或提交、系统与环境
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 期望、实际与影响
+      description: 写短错误码及是否影响写入、数据或其他服务
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 隔离复现步骤与已试过的办法
+      description: 无法稳定复现时写发生频率和缺少的条件，不要重放生产写入
+    validations:
+      required: true
+  - type: textarea
+    id: resolution
+    attributes:
+      label: 后续由处理者补齐
+      description: 命中案例、证据、原因、改动、回退、回归测试和预防规则，关联修复 PR 与 KB 编号
