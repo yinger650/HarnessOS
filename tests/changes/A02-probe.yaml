@@ -1,0 +1,24 @@
+- kind: feature
+  behavior: T03 只允许普通 macOS 用户检查指定测试端口，分别核对 GUI 域、控制台及临时目录权限
+  sources: [platform/probe/mac_probe.py]
+  tests:
+    - tests/test_mac_probe.py::test_non_mac_is_blocked
+    - tests/test_mac_probe.py::test_root_and_invalid_ports_do_not_run_commands
+    - tests/test_mac_probe.py::test_desktop_and_directory_boundaries
+    - tests/test_mac_probe.py::test_read_only_baseline_and_redaction
+  review: Linux 实跑拒绝非 Mac，模拟验证 root、非法端口、目录属主和权限、前台账户不符均阻塞。保持只读检查，真机另核桌面、TCC 与钥匙串依赖，禁止由 GUI 域推断授权。
+- kind: feature
+  behavior: T03 脱敏采集系统版本、架构、空闲睡眠和 TCP 监听状态，逐项隔离诊断与超时
+  sources: [platform/probe/mac_probe.py]
+  tests:
+    - tests/test_mac_probe.py::test_read_only_baseline_and_redaction
+    - tests/test_mac_probe.py::test_failed_or_malformed_checks_preserve_other_results
+    - tests/test_mac_probe.py::test_missing_tools_timeout_and_occupied_port
+  review: 模拟验证零分钟、仅显示器休眠、带敏感标记的输出、工具缺失、超时及监听占用。固定命令和最小环境，丢弃域与进程输出，异常保留未知，未观测到监听不能保证可绑定。
+- kind: fix
+  behavior: T03 私有目录检查拒绝末尾带分隔符或点号的符号链接及含父目录分量的歧义路径
+  sources: [platform/probe/mac_probe.py]
+  tests:
+    - tests/test_mac_probe.py::test_private_home_rejects_link_with_trailing_slash
+  lesson: KB-mac-home-link
+  review: Linux 临时目录实测修复前五个子例误放行，修复后目录通过而链接被拒绝。保留真实文件系统回归，末级检查不能代替祖先目录的信任判断。
