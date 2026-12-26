@@ -1,0 +1,92 @@
+{
+  "format": "hos.devcheck/v1",
+  "scope": "bundled-fixture",
+  "checks": [
+    {
+      "name": "AI 清单",
+      "passed": true
+    },
+    {
+      "name": "缺页、重复键被拒绝",
+      "passed": true
+    },
+    {
+      "name": "写后崩溃",
+      "passed": true
+    },
+    {
+      "name": "恢复回放",
+      "passed": true
+    },
+    {
+      "name": "重复投递",
+      "passed": true
+    },
+    {
+      "name": "同键异载荷",
+      "passed": true
+    },
+    {
+      "name": "唯一产物与内容",
+      "passed": true
+    },
+    {
+      "name": "空输入",
+      "passed": true
+    },
+    {
+      "name": "格式异常",
+      "passed": true
+    },
+    {
+      "name": "MCP 握手与工具清单",
+      "passed": true
+    },
+    {
+      "name": "只读能力",
+      "passed": true
+    },
+    {
+      "name": "契约一致",
+      "passed": true
+    },
+    {
+      "name": "模板一致",
+      "passed": true
+    },
+    {
+      "name": "MCP 合法页面",
+      "passed": true
+    },
+    {
+      "name": "MCP 拒绝身份不符",
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "at": "2026-12-23T15:31:59.048870+00:00",
+  "snapshot": {
+    "version": "hos.page/v1",
+    "serviceId": "digest-shadow",
+    "runId": "重复投递",
+    "sequence": 2,
+    "state": "succeeded",
+    "title": "离线研究简报",
+    "summary": "处理 3 条输入，保存 2 条内容",
+    "metrics": [
+      {
+        "label": "输入",
+        "value": "3"
+      },
+      {
+        "label": "去重后",
+        "value": "2"
+      }
+    ],
+    "report": {
+      "id": "sample-01",
+      "label": "阅读简报",
+      "text": "事件去重\n本地模型调度"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+apiVersion: hos.dev/v1
+id: fixture-worker
+kind: worker
+version: 0.1.0
+argv: [/opt/hos-demo/worker, "--foreground"]
+cwd: /opt/hos-demo
+healthPort: 19621
+restart: on-failure
+stopGraceSeconds: 15
+dependsOn: []
+alerts: {rssMiB: 512, dataMiB: 1024, cpuPct: 150}
+profile: ai
+onePage: {version: hos.page/v1}

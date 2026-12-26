@@ -1,0 +1,12 @@
+apiVersion: hos.dev/v1
+id: digest-shadow
+kind: job
+version: 0.1.0
+argv: [/opt/hos-demo/digest, "--offline"]
+cwd: /opt/hos-demo
+dailyUTC: "01:30"
+stopGraceSeconds: 30
+dependsOn: []
+secretRefs: []
+profile: ai
+onePage: {version: hos.page/v1}

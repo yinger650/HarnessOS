@@ -1,0 +1,5 @@
+apiVersion: hos.dev/v1
+id: shared-redis
+kind: managed
+version: 0.1.0
+adapterRef: redis-readonly
