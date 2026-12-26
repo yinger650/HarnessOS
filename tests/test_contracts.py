@@ -59,7 +59,7 @@ class ContractsTest(unittest.TestCase):
     def test_typescript_round_trip_and_drift(self):
         command('python3', 'tools/generate.py', '--check')
         command('node_modules/.bin/tsc', '-p', 'tsconfig.json')
-        fixtures = [yaml.safe_load(example(kind + '.yaml')) for kind in ['worker', 'job', 'managed']]
+        fixtures = [validate.load(example(kind + '.yaml'), True) for kind in ['worker', 'job', 'managed']]
         fixtures.append(json.loads(example('onepage.json')))
         data = json.loads(command('node', 'dist/types/tests/roundtrip.js'))
         self.assertEqual(fixtures, data)
@@ -87,6 +87,8 @@ class ContractsTest(unittest.TestCase):
         doc = yaml.safe_load((ROOT / 'contracts/openapi.yaml').read_text())
         self.assertEqual(doc['openapi'], '3.1.0')
         check_api(doc, base_uri=(ROOT / 'contracts/openapi.yaml').as_uri())
+        param = doc['components']['parameters']['Id']['schema']
+        self.assertFalse(Draft202012Validator(param).is_valid('job\n'))
         paths = doc['paths']
         service = '/services/{id}'
         for suffix, verb in [('', 'put'), ('', 'delete'), ('/actions', 'post'), ('/override', 'put')]:
@@ -110,10 +112,64 @@ class ContractsTest(unittest.TestCase):
                      '.agents/skills/hos-service/references/service.schema.json'):
             self.assertTrue(quality.needs_test(path), path)
         jobs = yaml.safe_load((ROOT / '.github/workflows/quality.yml').read_text())['jobs']
-        steps = jobs['quality']['steps']
+        steps = jobs['linux']['steps']
         self.assertTrue(any('setup-go' in step.get('uses', '') for step in steps))
         self.assertTrue(any('setup-node' in step.get('uses', '') for step in steps))
         self.assertIn('make', (ROOT / 'tools/verify.sh').read_text())
         self.assertIn('macos-', jobs['mac']['runs-on'])
-        self.assertIn('mac', jobs['quality']['needs'])
+        self.assertNotIn('needs', jobs['linux'])
+        self.assertEqual(set(jobs['quality']['needs']), {'mac', 'linux'})
+        self.assertEqual(jobs['quality']['if'], 'always()')
+        gate = jobs['quality']['steps'][0]
+        condition = 'test "$MAC" = success && test "$LINUX" = success'
+        self.assertEqual(gate['run'], condition)
+        self.assertEqual(gate['env'], {'MAC': '${{ needs.mac.result }}', 'LINUX': '${{ needs.linux.result }}'})
+        for mac, linux in [('success', 'success'), ('failure', 'success'),
+                           ('skipped', 'success'), ('success', 'cancelled'), ('success', 'failure')]:
+            run = subprocess.run(['bash', '-ec', condition], env={'MAC': mac, 'LINUX': linux})
+            self.assertEqual(run.returncode == 0, mac == linux == 'success')
         self.assertIn('go test', (ROOT / 'Makefile').read_text())
+
+    def test_same_yaml_scalars_on_skill_and_cli(self):
+        worker = example('worker.yaml')
+        job = example('job.yaml')
+        cases = [
+            (job.replace('"01:30"', '12:34'), True),
+            (worker.replace('19621', '1:30'), False),
+            (worker.replace('fixture-worker', 'on'), True),
+            (worker.replace('dependsOn: []', 'dependsOn: [fixture-worker]'), False),
+            (worker.replace('19621', '0123'), False),
+            (worker.replace('19621', '90'), True),
+            (worker.replace('19621', '1.0'), False),
+            (worker.replace('"--foreground"', 'yes'), True),
+            (worker.replace('"--foreground"', '2026-01-01'), True),
+            (worker.replace('19621', '0xFF'), False),
+            (worker.replace('19621', '1e2'), False),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cli = str(Path(tmp) / 'hos')
+            command('go', 'build', '-buildvcs=false', '-o', cli, './cmd/hos')
+            path = Path(tmp) / 'input.yaml'
+            for index, (raw, valid) in enumerate(cases):
+                with self.subTest(case=index):
+                    path.write_text(raw)
+                    result = subprocess.run([cli, 'validate', path], capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, 0 if valid else 2)
+                    self.assertEqual((validate.validate(raw)['valid'], json.loads(result.stdout)['valid']),
+                                     (valid, valid))
+
+    def test_identifiers_require_a_full_string_match(self):
+        fixtures = [('worker', {'id': 'fixture-worker\n'}), ('job', {'version': '0.1.0\n'}),
+                    ('job', {'dependsOn': ['app\n']}), ('worker', {'secretRefs': ['key\n']}),
+                    ('job', {'dailyUTC': '03:00\n'}), ('managed', {'adapterRef': 'redis\n'})]
+        for kind, patch in fixtures:
+            data = validate.load(example(kind + '.yaml'), True)
+            with self.subTest(field=next(iter(patch))):
+                self.assertFalse(validate.validate(json.dumps({**data, **patch}))['valid'])
+        page = json.loads(example('onepage.json'))
+        schema = Draft202012Validator(validate.SCHEMAS['onepage'])
+        self.assertTrue(schema.is_valid(page))
+        self.assertFalse(schema.is_valid(dict(page, serviceId='digest-shadow\n')))
+        data = validate.load(example('worker.yaml'), True)
+        data['argv'].append('multiline\nargument')
+        self.assertTrue(validate.validate(json.dumps(data))['valid'])

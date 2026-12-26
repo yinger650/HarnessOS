@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
 	"sync"
 	"unicode/utf8"
 
@@ -32,11 +33,20 @@ var compileSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 	return compiler.Compile(uri)
 })
 
+var decimal = regexp.MustCompile(`^[+-]?(0|[1-9][0-9]*)$`)
+
 // Reject ambiguous YAML before decoding into a Go value. Never follow an alias.
 func safe(node *yaml.Node, depth int) bool {
 	if depth > 16 || node.Kind == yaml.AliasNode || node.Anchor != "" ||
-		node.Style&yaml.TaggedStyle != 0 || node.Tag == "!!merge" || node.Tag == "!!timestamp" {
+		node.Style&yaml.TaggedStyle != 0 || node.Tag == "!!merge" || node.Tag == "!!float" {
 		return false
+	}
+	if node.Tag == "!!int" && !decimal.MatchString(node.Value) {
+		return false
+	}
+	// In YAML 1.2 core schema plain timestamps are strings.
+	if node.Tag == "!!timestamp" {
+		node.Tag = "!!str"
 	}
 	if node.Kind == yaml.MappingNode {
 		seen := make(map[string]bool)
