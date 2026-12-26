@@ -1,0 +1,51 @@
+﻿id,status,commit,machine,timeUTC,actual,evidence,tester
+T01,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,三份服务清单与业务快照跨语言往返，生成产物无差异,M0-01.md PR#26,Swarm A01
+T02,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,重复键、父目录、未知版本和格式边界均拒绝，printf 保留参数字面值,M0-01.md PR#26,Swarm A01
+T03,BLOCKED,88c0cd9,Linux x86_64,2026-12-26T10:41Z,无获授权的目标 Mac mini 测试账户、登录会话与测试端口,M0-01.md PR#25,Swarm A02
+T04,BLOCKED,fbdae9b,Linux x86_64,2026-12-26T10:41Z,无授权现场触发清单、单写者和回退证据，虚构输入不计入验收,M0-01.md PR#23,Swarm A03
+T05,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,固定时钟回放输出一致，同键并发对照无重复写入,M0-01.md PR#24,Swarm A04
+T06,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,Linux 下故障进程退出与清理通过，Darwin 运行器另验,M0-01.md PR#24,Swarm A04
+T07,NOT RUN,,,,,,
+T08,NOT RUN,,,,,,
+T09,NOT RUN,,,,,,
+T10,NOT RUN,,,,,,
+T11,NOT RUN,,,,,,
+T12,NOT RUN,,,,,,
+T13,NOT RUN,,,,,,
+T14,NOT RUN,,,,,,
+T15,NOT RUN,,,,,,
+T16,NOT RUN,,,,,,
+T17,NOT RUN,,,,,,
+T18,NOT RUN,,,,,,
+T19,NOT RUN,,,,,,
+T20,NOT RUN,,,,,,
+T21,NOT RUN,,,,,,
+T22,NOT RUN,,,,,,
+T23,NOT RUN,,,,,,
+T24,NOT RUN,,,,,,
+T25,NOT RUN,,,,,,
+T26,NOT RUN,,,,,,
+T27,NOT RUN,,,,,,
+T28,NOT RUN,,,,,,
+T29,NOT RUN,,,,,,
+T30,NOT RUN,,,,,,
+T31,NOT RUN,,,,,,
+T32,NOT RUN,,,,,,
+T33,NOT RUN,,,,,,
+T34,NOT RUN,,,,,,
+T35,NOT RUN,,,,,,
+T36,NOT RUN,,,,,,
+T37,NOT RUN,,,,,,
+T38,NOT RUN,,,,,,
+T39,NOT RUN,,,,,,
+T40,NOT RUN,,,,,,
+T41,NOT RUN,,,,,,
+T42,NOT RUN,,,,,,
+T43,NOT RUN,,,,,,
+T44,NOT RUN,,,,,,
+T45,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,缺页 AI 被拒，旧普通清单仍通过注册前契约校验,M0-01.md PR#26,Swarm A01
+T46,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,六种页面可重复读取，403 无业务正文，陈旧与长文有边界样本,M0-01.md PR#24,Swarm A04
+T47,NOT RUN,,,,,,
+T48,NOT RUN,,,,,,
+T49,NOT RUN,,,,,,
+T50,NOT RUN,,,,,,
