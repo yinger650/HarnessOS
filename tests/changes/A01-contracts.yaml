@@ -51,3 +51,11 @@
     - tests/test_contracts.py::test_reproducible_workflow
     - tests/test_contracts.py::test_typescript_round_trip_and_drift
   review: 锁文件与生成文件受测试覆盖约束，macOS 作业失败将使 quality 失败。托管环境只用于构建和离线用例，T03 依赖现场账户。
+- kind: fix
+  behavior: Skill、示例检查器和 Go CLI 对同一份清单的时间、代号、端口和自依赖给出一致结论
+  sources: [.agents/skills/hos-service/scripts/validate.py, contracts/manifest.go, tools/check.py, tools/generate.py]
+  tests:
+    - tests/test_contracts.py::test_same_yaml_scalars_on_skill_and_cli
+    - tests/test_contracts.py::test_typescript_round_trip_and_drift
+  lesson: KB-yaml-scalars
+  review: 独立复核发现旧 Python 解析器把 1:30 当成端口 90。使用私有解析规则，拒绝含糊的数值输入，逐例对比真实 CLI 结果，保持宿主默认加载器不变。

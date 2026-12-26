@@ -59,7 +59,7 @@ class ContractsTest(unittest.TestCase):
     def test_typescript_round_trip_and_drift(self):
         command('python3', 'tools/generate.py', '--check')
         command('node_modules/.bin/tsc', '-p', 'tsconfig.json')
-        fixtures = [yaml.safe_load(example(kind + '.yaml')) for kind in ['worker', 'job', 'managed']]
+        fixtures = [validate.load(example(kind + '.yaml'), True) for kind in ['worker', 'job', 'managed']]
         fixtures.append(json.loads(example('onepage.json')))
         data = json.loads(command('node', 'dist/types/tests/roundtrip.js'))
         self.assertEqual(fixtures, data)
@@ -117,3 +117,31 @@ class ContractsTest(unittest.TestCase):
         self.assertIn('macos-', jobs['mac']['runs-on'])
         self.assertIn('mac', jobs['quality']['needs'])
         self.assertIn('go test', (ROOT / 'Makefile').read_text())
+
+    def test_same_yaml_scalars_on_skill_and_cli(self):
+        worker = example('worker.yaml')
+        job = example('job.yaml')
+        cases = [
+            (job.replace('"01:30"', '12:34'), True),
+            (worker.replace('19621', '1:30'), False),
+            (worker.replace('fixture-worker', 'on'), True),
+            (worker.replace('dependsOn: []', 'dependsOn: [fixture-worker]'), False),
+            (worker.replace('19621', '0123'), False),
+            (worker.replace('19621', '90'), True),
+            (worker.replace('19621', '1.0'), False),
+            (worker.replace('"--foreground"', 'yes'), True),
+            (worker.replace('"--foreground"', '2026-01-01'), True),
+            (worker.replace('19621', '0xFF'), False),
+            (worker.replace('19621', '1e2'), False),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cli = str(Path(tmp) / 'hos')
+            command('go', 'build', '-buildvcs=false', '-o', cli, './cmd/hos')
+            path = Path(tmp) / 'input.yaml'
+            for index, (raw, valid) in enumerate(cases):
+                with self.subTest(case=index):
+                    path.write_text(raw)
+                    result = subprocess.run([cli, 'validate', path], capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, 0 if valid else 2)
+                    self.assertEqual((validate.validate(raw)['valid'], json.loads(result.stdout)['valid']),
+                                     (valid, valid))
