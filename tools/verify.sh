@@ -14,3 +14,4 @@ mkdir -p evidence
 out=$(mktemp -d evidence/quality.XXXXXXXX)
 echo "Local evidence: $out/smoke"
 python3 .agents/skills/hos-service/scripts/smoke.py --out "$out/smoke"
+make ci

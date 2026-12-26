@@ -1,0 +1,53 @@
+- kind: fix
+  behavior: T02 清单禁止程序和工作目录中的父目录分量，保留普通参数字面值，同步 Skill
+  sources: [contracts/service.schema.json, .agents/skills/hos-service/references/service.schema.json]
+  tests:
+    - tests/test_contracts.py::test_skill_and_schema_reject_traversal_without_rejecting_literal_args
+    - tests/test_contracts.py::test_executable_go_contracts
+  lesson: KB-manifest-path
+  review: 原校验放行带父目录的绝对路径，现两端均拒绝。修正嵌入 Schema 正则转义，保留 printf 字面值断言，后续需核验实际文件身份。
+- kind: feature
+  behavior: T01 T45 固定页面与清单版本，双端类型保留可选字段并与共享样例往返
+  sources:
+    - contracts/service.schema.json
+    - contracts/onepage.schema.json
+    - .agents/skills/hos-service/references/onepage.schema.json
+    - tools/generate.py
+    - contracts/types.gen.go
+    - contracts/types.gen.ts
+    - tests/examples.gen.ts
+    - tests/roundtrip.ts
+    - tsconfig.json
+    - package.json
+    - package-lock.json
+    - .node-version
+  tests:
+    - tests/test_contracts.py::test_ai_one_page_and_legacy
+    - tests/test_contracts.py::test_typescript_round_trip_and_drift
+    - tests/test_contracts.py::test_executable_go_contracts
+  review: 实测三个清单及业务快照字段一致。缺页面的 AI 清单在编译与运行时均有反例，旧普通清单仍通过。类型不负责运行时验证。
+- kind: feature
+  behavior: OpenAPI 3.1 定义本地注册、操作、读取与统一错误，重复提交和版本冲突有明确定义
+  sources: [contracts/openapi.yaml, requirements-dev.txt]
+  tests: [tests/test_contracts.py::test_control_plane_and_one_page]
+  review: 复核本地引用、写入请求键、409 和 412、条件读取和 run 的逻辑键。操作持久化与认证执行由后续任务验证。
+- kind: feature
+  behavior: T02 按单文档和大小限制解析清单，校验自依赖和非法输入，提供无副作用的离线入口
+  sources: [contracts/manifest.go, go.mod, go.sum, cmd/hos/main.go, cmd/hosd/main.go]
+  tests:
+    - tests/test_contracts.py::test_executable_go_contracts
+    - tests/test_contracts.py::test_command_skeleton_and_no_implicit_start
+  review: 实际编译两个程序，重复键、标记、额外文档、自依赖、未实现命令返回失败，不输出原始清单。守护进程尚未接入。
+- kind: fix
+  behavior: 独立工作树下构建不依赖父目录版本元数据
+  sources: [Makefile]
+  tests: [tests/test_contracts.py::test_command_skeleton_and_no_implicit_start]
+  lesson: KB-go-worktree
+  review: 在嵌套工作树复现 Go 调用父目录 Git 返回 128，禁用开发产物的 VCS 嵌入后编译通过，仍需在证据中另记提交。
+- kind: feature
+  behavior: 锁定开发工具和依赖，Linux 与 macOS 构建均计入 quality，验证生成文件与代码差异
+  sources: [tools/quality.py, tools/verify.sh, .github/workflows/quality.yml, Makefile]
+  tests:
+    - tests/test_contracts.py::test_reproducible_workflow
+    - tests/test_contracts.py::test_typescript_round_trip_and_drift
+  review: 锁文件与生成文件受测试覆盖约束，macOS 作业失败将使 quality 失败。托管环境只用于构建和离线用例，T03 依赖现场账户。

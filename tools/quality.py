@@ -21,6 +21,11 @@ REF = re.compile(r'([\w./-]+)::([\w -]+)')
 
 
 def needs_test(name):
+    if name.startswith('.agents/skills/hos-service/references/') and name.endswith('.schema.json'):
+        return True
+    if name in ('go.mod', 'go.sum', '.node-version', 'package.json', 'package-lock.json',
+                'tsconfig.json', 'requirements-dev.txt'):
+        return True
     path = Path(name)
     if TEST_NAME.fullmatch(path.name) or name == 'Guide.html':
         return False

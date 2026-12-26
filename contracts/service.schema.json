@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hos.dev/v1/service.schema.json",
   "oneOf": [
     {
       "type": "object",
@@ -24,18 +25,27 @@
           "maxItems": 64,
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "not": {
+              "pattern": "\u0000"
+            }
           },
           "prefixItems": [
             {
               "type": "string",
-              "pattern": "^/"
+              "pattern": "^/",
+              "not": {
+                "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+              }
             }
           ]
         },
         "cwd": {
           "type": "string",
-          "pattern": "^/"
+          "pattern": "^/",
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+          }
         },
         "stopGraceSeconds": {
           "type": "integer",
@@ -168,18 +178,27 @@
           "maxItems": 64,
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "not": {
+              "pattern": "\u0000"
+            }
           },
           "prefixItems": [
             {
               "type": "string",
-              "pattern": "^/"
+              "pattern": "^/",
+              "not": {
+                "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+              }
             }
           ]
         },
         "cwd": {
           "type": "string",
-          "pattern": "^/"
+          "pattern": "^/",
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+          }
         },
         "stopGraceSeconds": {
           "type": "integer",
