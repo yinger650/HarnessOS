@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>HarnessOS · Mac mini 开发手册</title><style>
-*{box-sizing:border-box}body{margin:0;color:#203042;font:16px/1.8 system-ui,sans-serif;background:#f6f9fa}nav{width:255px;background:#102c32;color:white;position:fixed;height:100%;overflow:auto;padding:28px 20px}nav b{font-size:23px;display:block;margin-bottom:24px}a{color:#007968}nav a{display:block;color:#d2e9e5;padding:6px;text-decoration:none;font-size:14px}nav a:hover{background:#23505a}main{margin-left:255px;padding:2vw}section{padding:3vw;margin:0 auto 24px;background:white;border:1px solid #dfe8ea;border-radius:15px;max-width:1120px}h1{line-height:1.35;font-size:29px}h2{font-size:21px;color:#007761;margin-top:32px}td,th{padding:10px;border:1px solid #dce6e8;text-align:left;min-width:80px}table{width:100%;font-size:14px;border-collapse:collapse}thead,tr:first-child:has(td):only-child,.scroll tr:first-child{background:#e5f4ef}.scroll,section{overflow:auto}.scroll table{min-width:1200px}pre{background:#132f3a;color:#edffff;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px}small{color:#058671;font-weight:bold} @media(max-width:850px){nav{position:static;width:auto;height:auto}nav a{display:inline-block}main{margin:0}}@media print{nav{display:none}main{margin:0}section{break-before:page;overflow:visible}.scroll table{min-width:0;font-size:9px}td{min-width:0;overflow-wrap:anywhere}}</style><nav><b>HarnessOS</b><a href="#s0">首版路线</a><a href="#s1">Swarm 首轮指令</a><a href="#s2">01　产品与体验</a><a href="#s3">02　开发手册</a><a href="#s4">03　共享契约</a><a href="#s5">04　OpenClaw 拆分</a><a href="#s6">05　项目管理</a><a href="#s7">06　测试与验收</a><a href="#s8">07　Mac mini 运维</a><a href="#s9">08　子服务开发</a><a href="#s10">09　Catalog 与 One Page</a><a href="#s11">10　Codex 接入与验收</a><a href="#s12">任务分解 · 20</a><a href="#s13">测试矩阵 · 50</a><a href="#s14">常驻进程示例</a><a href="#s15">定时任务示例</a><a href="#s16">第三方服务示例</a><a href="#s17">One Page 示例</a><a href="#s18">页面 Schema</a><a href="#s19">试点迁移卡</a><a href="#s20">子服务项目指令</a><a href="#s21">交接表</a><a href="#s22">放行报告</a><a href="#s23">仓库协作约定</a><a href="#s24">测试与故障知识库</a><a href="#s25">KB-doc-scope</a><a href="#s26">KB-mcp-result</a><a href="#s27">KB-smoke-report</a></nav><main><section id="s0"><small>MAC MINI　 /　0.1　·　首版路线</small><h1 id="s0harnessos">HarnessOS</h1>
+*{box-sizing:border-box}body{margin:0;color:#203042;font:16px/1.8 system-ui,sans-serif;background:#f6f9fa}nav{width:255px;background:#102c32;color:white;position:fixed;height:100%;overflow:auto;padding:28px 20px}nav b{font-size:23px;display:block;margin-bottom:24px}a{color:#007968}nav a{display:block;color:#d2e9e5;padding:6px;text-decoration:none;font-size:14px}nav a:hover{background:#23505a}main{margin-left:255px;padding:2vw}section{padding:3vw;margin:0 auto 24px;background:white;border:1px solid #dfe8ea;border-radius:15px;max-width:1120px}h1{line-height:1.35;font-size:29px}h2{font-size:21px;color:#007761;margin-top:32px}td,th{padding:10px;border:1px solid #dce6e8;text-align:left;min-width:80px}table{width:100%;font-size:14px;border-collapse:collapse}thead,tr:first-child:has(td):only-child,.scroll tr:first-child{background:#e5f4ef}.scroll,section{overflow:auto}.scroll table{min-width:1200px}pre{background:#132f3a;color:#edffff;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px}small{color:#058671;font-weight:bold} @media(max-width:850px){nav{position:static;width:auto;height:auto}nav a{display:inline-block}main{margin:0}}@media print{nav{display:none}main{margin:0}section{break-before:page;overflow:visible}.scroll table{min-width:0;font-size:9px}td{min-width:0;overflow-wrap:anywhere}}</style><nav><b>HarnessOS</b><a href="#s0">首版路线</a><a href="#s1">Swarm 首轮指令</a><a href="#s2">01　产品与体验</a><a href="#s3">02　开发手册</a><a href="#s4">03　共享契约</a><a href="#s5">04　OpenClaw 拆分</a><a href="#s6">05　项目管理</a><a href="#s7">06　测试与验收</a><a href="#s8">07　Mac mini 运维</a><a href="#s9">08　子服务开发</a><a href="#s10">09　Catalog 与 One Page</a><a href="#s11">10　Codex 接入与验收</a><a href="#s12">任务分解 · 20</a><a href="#s13">测试矩阵 · 50</a><a href="#s14">常驻进程示例</a><a href="#s15">定时任务示例</a><a href="#s16">第三方服务示例</a><a href="#s17">One Page 示例</a><a href="#s18">页面 Schema</a><a href="#s19">试点迁移卡</a><a href="#s20">子服务项目指令</a><a href="#s21">交接表</a><a href="#s22">放行报告</a><a href="#s23">仓库协作约定</a><a href="#s24">测试与故障知识库</a><a href="#s25">KB-doc-scope</a><a href="#s26">KB-lookup-ranking</a><a href="#s27">KB-mcp-result</a><a href="#s28">KB-smoke-report</a></nav><main><section id="s0"><small>MAC MINI　 /　0.1　·　首版路线</small><h1 id="s0harnessos">HarnessOS</h1>
 <p>面向常驻 AI 应用和公共服务的本地工作台。首版优先支持 Mac
 mini。打开服务目录，查看每个应用正在做什么、产出了什么，以及哪些任务需要处理。</p>
 <p><img src="prototype/HOS.png" alt="HarnessOS 服务目录原型" /></p>
@@ -14,8 +14,10 @@ structuredContent，核对适用版本再排查”。</p>
 href="#s17">示例快照</a> 入手。修改后运行
 <code>python3 tools/check.py</code>，希望贡献回主仓库时请提交 Pull
 Request，附上脱敏样例和测试结果。</p>
-<p>社区插件市场属于后续规划，具体分发方式待定。项目采用 MIT 许可证（见仓库），再分发请保留版权和许可声明。原型中的
-Lucide 图标另见 图标许可（见仓库）。</p>
+<p>社区插件市场属于后续规划，具体分发方式待定。项目采用 <a
+href="LICENSE">MIT 许可证</a>，再分发请保留版权和许可声明。原型中的
+Lucide 图标另见 <a
+href="prototype/LUCIDE-LICENSE.txt">图标许可</a>。</p>
 <h2 id="s0mac-mini-首发手册">Mac mini 首发手册</h2>
 <p><strong>Codex 开发入口</strong>　<a
 href="#s11">Skill、MCP 与离线验收</a>
@@ -1400,13 +1402,13 @@ DONE。真实数据、原始日志和草稿都留在本地 evidence/。</li>
 <td>自检列表全绿，但 passed=false</td>
 <td>退出码、failure.stage 与缺失的检查项</td>
 <td><a
-href="#s27">KB-smoke-report</a></td>
+href="#s28">KB-smoke-report</a></td>
 </tr>
 <tr class="even">
 <td>MCP 列出了工具，取结果时报 NoneType</td>
 <td>isError 与 structuredContent 类型</td>
 <td><a
-href="#s26">KB-mcp-result</a></td>
+href="#s27">KB-mcp-result</a></td>
 </tr>
 <tr class="odd">
 <td>文档校验在私有目录或依赖中报断链</td>
@@ -1414,9 +1416,16 @@ href="#s26">KB-mcp-result</a></td>
 <td><a
 href="#s25">KB-doc-scope</a></td>
 </tr>
+<tr class="even">
+<td>新增知识后检索用例命中其他条目</td>
+<td>用编号定位，隔离排序样本</td>
+<td><a
+href="#s26">KB-lookup-ranking</a></td>
+</tr>
 </tbody>
 </table>
-<p>浏览全部案例（见仓库）
+<p><a
+href=".agents/skills/hos-service/references/knowledge">浏览全部案例</a>
 · 行为与测试的对应示例（见 ZIP） ·
 <a href="#s7">完整测试策略</a></p>
 <h2 id="s24在下一次改代码前">在下一次改代码前</h2>
@@ -1512,73 +1521,96 @@ Markdown。旧版可在不含本地证据的独立检出中验证，不要删除
 test_pipeline.py。</p>
 <h2 id="s25预防规则">预防规则</h2>
 <p>新增自动扫描时明确私有数据与第三方内容的边界，同时保留一条真正错误的反例。不要把私人日志提交到仓库来复现。</p>
-</section><section id="s26"><small>MAC MINI　 /　0.1　·　KB-mcp-result</small><h1
-id="s26kb-mcp-result-mcp-已握手但读取-structuredcontent-时报-nonetype">KB-mcp-result
-MCP 已握手但读取 structuredContent 时报 NoneType</h1>
+</section><section id="s26"><small>MAC MINI　 /　0.1　·　KB-lookup-ranking</small><h1
+id="s26kb-lookup-ranking-新增案例后原有检索测试命中另一条结果">KB-lookup-ranking
+新增案例后，原有检索测试命中另一条结果</h1>
 <h2 id="s26适用范围">适用范围</h2>
+<p>知识库检索测试，Python 3.12。适合测试报不同 KB
+编号、预期排序变化的情况。</p>
+<h2 id="s26现象与影响">现象与影响</h2>
+<p>增加文档扫描案例时，原先搜“复盘草稿”排在首位的 KB-smoke-report 变成了
+KB-doc-scope。测试期望只有一个答案，新增的有效知识却令测试失败。</p>
+<h2 id="s26复现步骤">复现步骤</h2>
+<p>准备两条隔离样本，第一条在正文提到同一症状，第二条在标题提到。先搜公共短语，再加组件名或精确
+ID，比较顺序和结果集。</p>
+<h2 id="s26排查与根因">排查与根因</h2>
+<p>检索按编号精确匹配、标题、正文排序。结果符合约定，测试把模糊短语在当时语料下的顺序当成永久不变的结果。先检查目标条目是否仍存在，再检查分词和排序。</p>
+<h2 id="s26修复与回退">修复与回退</h2>
+<p>排序测试改用两个固定的临时样本，真实库另查精确 ID
+和特有的错误短语。无需删除新增案例或降低检索要求。若排序本身改变，按接口约定复核，必要时退回上一版查询实现。</p>
+<h2 id="s26回归验证">回归验证</h2>
+<p>tests/test_knowledge.py::test_shared_symptom_ranking
+断言标题优先、保留另一条匹配结果，且多个词能缩小范围。原全量测试在扩充案例后失败，改为隔离样本后执行
+python3 -m unittest discover -s tests -p test_knowledge.py 通过。</p>
+<h2 id="s26预防规则">预防规则</h2>
+<p>断言特定解法时按编号检索。验证多解行为时构造最小语料，保留顺序和内容断言。改动公共导入后同样需要跑全量套件，防止只测当前文件而遗漏其他测试。</p>
+</section><section id="s27"><small>MAC MINI　 /　0.1　·　KB-mcp-result</small><h1
+id="s27kb-mcp-result-mcp-已握手但读取-structuredcontent-时报-nonetype">KB-mcp-result
+MCP 已握手但读取 structuredContent 时报 NoneType</h1>
+<h2 id="s27适用范围">适用范围</h2>
 <p>HOS 开发桥接器与 Python MCP SDK 1.29.0，Linux
 离线验收。适合工具已发现且调用后出现 TypeError 或 NoneType object is not
 subscriptable 的情况。尚未完成握手的 TimeoutError
 应先检查进程与管道。</p>
-<h2 id="s26现象与影响">现象与影响</h2>
+<h2 id="s27现象与影响">现象与影响</h2>
 <p>工具列表可见，读取能力或校验结果时自检中断。调用方得到的
 structuredContent 是 None，无法判断清单和页面是否有效。</p>
-<h2 id="s26复现步骤">复现步骤</h2>
+<h2 id="s27复现步骤">复现步骤</h2>
 <p>让测试替身返回 isError=false 和
 structuredContent=None。模拟旧代码按字典取 mode
 键即可复现异常。再分别测试 isError=true 和结构化对象含
 valid=false，确认能区分工具失败与业务校验失败。</p>
-<h2 id="s26排查与根因">排查与根因</h2>
+<h2 id="s27排查与根因">排查与根因</h2>
 <p>当时已确认响应缺少结构化对象，客户端仍直接取下标。检查返回注解、工具输入
 Schema 和 isError。不能仅凭 None 认定是某个 SDK
 版本或网络故障。早期调用同时存在无类型参数的 dict
 返回注解和字符串化的页面参数。</p>
-<h2 id="s26修复与回退">修复与回退</h2>
+<h2 id="s27修复与回退">修复与回退</h2>
 <p>bridge.py 使用带类型参数的字典返回值，hos_validate 接收 manifest_yaml
 字符串和 snapshot 对象。重启客户端刷新工具清单。smoke.py 在取键前检查
 isError 和结构化对象类型。若仍失败，先用 validate.py
 校验本地两份样例，并把 MCP 状态保留为失败。</p>
-<h2 id="s26回归验证">回归验证</h2>
+<h2 id="s27回归验证">回归验证</h2>
 <p>tests/test_knowledge.py::test_structured_content_contract
 检验缺对象、错误响应和合法的否定结果。运行 python3 -m unittest discover
 -s tests -p test_knowledge.py。再以全新目录运行 smoke.py，确认 MCP
 校验接受匹配页面、拒绝不匹配的服务
 ID。旧代码对空对象直接下标会失败，现有检查会报告缺少结构化结果。</p>
-<h2 id="s26预防规则">预防规则</h2>
+<h2 id="s27预防规则">预防规则</h2>
 <p>升级 SDK
 或变更工具时，除列表发现外要真实调用并验证返回内容。禁止用空字典默认值把协议错误转成业务成功。只把脱敏样例传给工具。</p>
-</section><section id="s27"><small>MAC MINI　 /　0.1　·　KB-smoke-report</small><h1
-id="s27kb-smoke-report-自检中断已执行项全绿但整体验收失败">KB-smoke-report
+</section><section id="s28"><small>MAC MINI　 /　0.1　·　KB-smoke-report</small><h1
+id="s28kb-smoke-report-自检中断已执行项全绿但整体验收失败">KB-smoke-report
 自检中断，已执行项全绿但整体验收失败</h1>
-<h2 id="s27适用范围">适用范围</h2>
+<h2 id="s28适用范围">适用范围</h2>
 <p>HOS 开发工具的 smoke.py，Linux、Python 3.12。旧版 43309f8。关键词包括
 report.json、复盘草稿、FileNotFoundError、握手超时。此条处理诊断信息缺失，不能据此推断
 MCP 一定故障。</p>
-<h2 id="s27现象与影响">现象与影响</h2>
+<h2 id="s28现象与影响">现象与影响</h2>
 <p>内置任务能产生产物，但测试可能在两次检查之间抛异常。先前的报告出现过
 10 项或 13 项全通过、顶层
 passed=false，没有失败阶段。只看已执行项会误判为通过。</p>
-<h2 id="s27复现步骤">复现步骤</h2>
+<h2 id="s28复现步骤">复现步骤</h2>
 <p>在临时目录复制 Skill，复制时排除 references/job.yaml。将 smoke.py 的
 --out 指向一个不存在的目录。首次读取模板即抛 FileNotFoundError，旧报告
 checks 为空，读取 failure 字段会触发
 KeyError。不要在工作仓库删除模板。</p>
-<h2 id="s27排查与根因">排查与根因</h2>
+<h2 id="s28排查与根因">排查与根因</h2>
 <p>先看进程退出码与顶层 passed，再看失败阶段。旧脚本只在 verify()
 时追加结果，finally 无条件写报告。读取模板、启动子进程或等待 MCP
 抛出的异常都可能早于下一次
 verify()，因而报告缺失上下文。检查记录全绿不能证明整条链路完成。</p>
-<h2 id="s27修复与回退">修复与回退</h2>
+<h2 id="s28修复与回退">修复与回退</h2>
 <p>smoke.py
 在每个阶段前标注位置，异常时只写阶段、异常类型和时间，生成本地 review.md
 后保留非零退出。若缺模板，从同一版本恢复整套
 Skill，再选全新输出目录复测。发现 MCP 返回值问题再查
 KB-mcp-result。需要退回旧工具时保留失败目录并人工记录阶段，不复用旧报告。</p>
-<h2 id="s27回归验证">回归验证</h2>
+<h2 id="s28回归验证">回归验证</h2>
 <p>tests/test_report.py::test_unexpected_error_creates_private_draft
 覆盖缺清单、失败退出和敏感路径排除。旧实现出现
 KeyError，更新后能读到清单校验和 FileNotFoundError。执行 python3 -m
 unittest discover -s tests -p test_report.py。已有目录仍拒绝覆盖。</p>
-<h2 id="s27预防规则">预防规则</h2>
+<h2 id="s28预防规则">预防规则</h2>
 <p>消费方必须同时判断退出码、整体验收状态和预期检查项。发生错误时缺失步骤记为未执行。保留原始证据在私有目录，不把带主机路径或凭据的异常消息复制进知识库。</p>
 </section></main></html>

@@ -7,6 +7,7 @@
 | 自检列表全绿，但 passed=false | 退出码、failure.stage 与缺失的检查项 | [KB-smoke-report](../.agents/skills/hos-service/references/knowledge/KB-smoke-report.md) |
 | MCP 列出了工具，取结果时报 NoneType | isError 与 structuredContent 类型 | [KB-mcp-result](../.agents/skills/hos-service/references/knowledge/KB-mcp-result.md) |
 | 文档校验在私有目录或依赖中报断链 | 报错路径和扫描范围 | [KB-doc-scope](../.agents/skills/hos-service/references/knowledge/KB-doc-scope.md) |
+| 新增知识后检索用例命中其他条目 | 用编号定位，隔离排序样本 | [KB-lookup-ranking](../.agents/skills/hos-service/references/knowledge/KB-lookup-ranking.md) |
 
 [浏览全部案例](../.agents/skills/hos-service/references/knowledge) · [行为与测试的对应示例](../tests/changes/A01-quality.yaml) · [完整测试策略](../docs/06-testing.md)
 

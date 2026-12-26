@@ -15,6 +15,7 @@
     - .agents/skills/hos-service/scripts/bridge.py
   tests:
     - tests/test_knowledge.py::test_offline_lookup
+    - tests/test_knowledge.py::test_shared_symptom_ranking
     - tests/test_knowledge.py::test_no_path_or_private_draft_lookup
     - tests/test_knowledge.py::test_mcp_returns_solution_and_never_reads_a_path
 - kind: fix

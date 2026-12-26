@@ -13,18 +13,25 @@ import bridge
 
 class KnowledgeTest(unittest.TestCase):
     def test_offline_lookup(self):
-        for query in ('KB-smoke-report', 'FileNotFoundError', '自检 复盘草稿'):
+        for query in ('KB-smoke-report', 'FileNotFoundError 清单校验'):
             hit = knowledge.search(query)[0]
             self.assertEqual(hit['id'], 'KB-smoke-report')
             self.assertIn('回归验证', hit['content'])
             self.assertIn('预防规则', hit['content'])
-        # A shared symptom can have several causes. Rank the title match first.
-        ids = [m['id'] for m in knowledge.search('复盘草稿')]
-        self.assertEqual(ids[0], 'KB-doc-scope')
-        self.assertIn('KB-smoke-report', ids)
         proc = subprocess.run([sys.executable, str(SCRIPTS/'knowledge.py'), 'search', 'structuredContent'],
                               capture_output=True, text=True, check=True)
         self.assertIn('KB-mcp-result', proc.stdout)
+
+    def test_shared_symptom_ranking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, text in [('KB-a', '自检中断\n复盘草稿自动生成'),
+                              ('KB-b', '复盘草稿导致断链')]:
+                (root / (key + '.md')).write_text(f'# {key} {text}\n')
+            ids = [m['id'] for m in knowledge.search('复盘草稿', root)]
+            self.assertEqual(ids, ['KB-b', 'KB-a'])
+            self.assertEqual(knowledge.search('自检 复盘草稿', root)[0]['id'], 'KB-a')
+            self.assertEqual(knowledge.search('KB-a', root)[0]['id'], 'KB-a')
 
     def test_no_path_or_private_draft_lookup(self):
         for query in ('', '..', '/etc/passwd', '.*', 'Z' * 300):
