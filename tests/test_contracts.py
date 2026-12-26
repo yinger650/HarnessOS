@@ -110,12 +110,22 @@ class ContractsTest(unittest.TestCase):
                      '.agents/skills/hos-service/references/service.schema.json'):
             self.assertTrue(quality.needs_test(path), path)
         jobs = yaml.safe_load((ROOT / '.github/workflows/quality.yml').read_text())['jobs']
-        steps = jobs['quality']['steps']
+        steps = jobs['linux']['steps']
         self.assertTrue(any('setup-go' in step.get('uses', '') for step in steps))
         self.assertTrue(any('setup-node' in step.get('uses', '') for step in steps))
         self.assertIn('make', (ROOT / 'tools/verify.sh').read_text())
         self.assertIn('macos-', jobs['mac']['runs-on'])
-        self.assertIn('mac', jobs['quality']['needs'])
+        self.assertNotIn('needs', jobs['linux'])
+        self.assertEqual(set(jobs['quality']['needs']), {'mac', 'linux'})
+        self.assertEqual(jobs['quality']['if'], 'always()')
+        gate = jobs['quality']['steps'][0]
+        condition = 'test "$MAC" = success && test "$LINUX" = success'
+        self.assertEqual(gate['run'], condition)
+        self.assertEqual(gate['env'], {'MAC': '${{ needs.mac.result }}', 'LINUX': '${{ needs.linux.result }}'})
+        for mac, linux in [('success', 'success'), ('failure', 'success'),
+                           ('skipped', 'success'), ('success', 'cancelled'), ('success', 'failure')]:
+            run = subprocess.run(['bash', '-ec', condition], env={'MAC': mac, 'LINUX': linux})
+            self.assertEqual(run.returncode == 0, mac == linux == 'success')
         self.assertIn('go test', (ROOT / 'Makefile').read_text())
 
     def test_same_yaml_scalars_on_skill_and_cli(self):

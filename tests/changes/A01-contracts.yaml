@@ -49,8 +49,9 @@
   sources: [tools/quality.py, tools/verify.sh, .github/workflows/quality.yml, Makefile]
   tests:
     - tests/test_contracts.py::test_reproducible_workflow
+    - tests/test_pipeline.py::test_workflow_has_read_only_pull_request_checks
     - tests/test_contracts.py::test_typescript_round_trip_and_drift
-  review: 锁文件与生成文件受测试覆盖约束，macOS 作业失败将使 quality 失败。托管环境只用于构建和离线用例，T03 依赖现场账户。
+  review: 锁文件与生成文件受测试覆盖约束，macOS 和 Linux 并行，任一失败、跳过或取消都不能通过 quality。托管环境只用于构建和离线用例，T03 依赖现场账户。
 - kind: fix
   behavior: Skill、示例检查器和 Go CLI 对同一份清单的时间、代号、端口和自依赖给出一致结论
   sources: [.agents/skills/hos-service/scripts/validate.py, contracts/manifest.go, tools/check.py, tools/generate.py]
