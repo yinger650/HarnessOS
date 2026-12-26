@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hos.dev/v1/service.schema.json",
   "oneOf": [
     {
       "type": "object",
@@ -9,11 +10,17 @@
         },
         "id": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "version": {
           "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "kind": {
           "const": "worker"
@@ -24,18 +31,27 @@
           "maxItems": 64,
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "not": {
+              "pattern": "\u0000"
+            }
           },
           "prefixItems": [
             {
               "type": "string",
-              "pattern": "^/"
+              "pattern": "^/",
+              "not": {
+                "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+              }
             }
           ]
         },
         "cwd": {
           "type": "string",
-          "pattern": "^/"
+          "pattern": "^/",
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+          }
         },
         "stopGraceSeconds": {
           "type": "integer",
@@ -47,7 +63,10 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "not": {
+              "pattern": "\n"
+            }
           }
         },
         "secretRefs": {
@@ -55,7 +74,10 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "not": {
+              "pattern": "\n"
+            }
           }
         },
         "alerts": {
@@ -153,11 +175,17 @@
         },
         "id": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "version": {
           "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "kind": {
           "const": "job"
@@ -168,18 +196,27 @@
           "maxItems": 64,
           "items": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "not": {
+              "pattern": "\u0000"
+            }
           },
           "prefixItems": [
             {
               "type": "string",
-              "pattern": "^/"
+              "pattern": "^/",
+              "not": {
+                "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+              }
             }
           ]
         },
         "cwd": {
           "type": "string",
-          "pattern": "^/"
+          "pattern": "^/",
+          "not": {
+            "pattern": "(^|/)\\.\\.(/|$)|\u0000"
+          }
         },
         "stopGraceSeconds": {
           "type": "integer",
@@ -191,7 +228,10 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "not": {
+              "pattern": "\n"
+            }
           }
         },
         "secretRefs": {
@@ -199,7 +239,10 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            "pattern": "^[a-z][a-z0-9-]{0,62}$",
+            "not": {
+              "pattern": "\n"
+            }
           }
         },
         "alerts": {
@@ -226,7 +269,10 @@
         },
         "dailyUTC": {
           "type": "string",
-          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "profile": {
           "enum": [
@@ -289,18 +335,27 @@
         },
         "id": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "version": {
           "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "not": {
+            "pattern": "\n"
+          }
         },
         "kind": {
           "const": "managed"
         },
         "adapterRef": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "not": {
+            "pattern": "\n"
+          }
         }
       },
       "additionalProperties": false,

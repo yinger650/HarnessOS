@@ -15,7 +15,7 @@ class PipelineTest(unittest.TestCase):
         self.assertIn('pull_request', data['on'])
         self.assertNotIn('pull_request_target', data['on'])
         self.assertEqual(data['permissions'], {'contents': 'read'})
-        steps = data['jobs']['quality']['steps']
+        steps = data['jobs']['linux']['steps']
         self.assertTrue(any('tools/verify.sh' in s.get('run', '') for s in steps))
         script = (ROOT / 'tools/verify.sh').read_text()
         for part in ('tools/check.py','tools/quality.py','unittest discover','scripts/smoke.py'):

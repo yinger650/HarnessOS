@@ -1,9 +1,11 @@
 """Validate documentation examples, references and release traceability."""
 import csv, json, re, graphlib, os
 from pathlib import Path
-import yaml
+import sys
 from jsonschema import Draft202012Validator as Validator
 root=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / '.agents/skills/hos-service/scripts'))
+from validate import load
 def table(p):
     with (root/p).open(encoding='utf-8-sig') as f:
         rows=list(csv.DictReader(f))
@@ -26,7 +28,7 @@ schema=json.loads((root/'contracts/service.schema.json').read_text())
 Validator.check_schema(schema)
 v=Validator(schema)
 for f in ('worker','job','managed'):
-    data=yaml.safe_load((root/'examples'/f'{f}.yaml').read_text())
+    data=load((root/'examples'/f'{f}.yaml').read_text(), True)
     v.validate(data)
     for patch in [{'id':'../oops'},{'apiVersion':'bad'},{'unknown':1},
                   {'argv':['relative']} if f!='managed' else {'argv':['/bin/echo']}]:
@@ -52,7 +54,7 @@ pv.validate(snapshot)
 for patch in [{'html':'<script>'},{'state':'invalid'},{'sequence':0},{'metrics':[{'label':'a','value':'b'}]*4},{'title':'x'*61}]:
     assert not pv.is_valid({**snapshot,**patch})
 for kind in ('worker','job'):
-    native=yaml.safe_load((root/f'examples/{kind}.yaml').read_text())
+    native=load((root/f'examples/{kind}.yaml').read_text(), True)
     del native['onePage']
     assert not v.is_valid(native)
     del native['profile']

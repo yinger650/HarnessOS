@@ -1,6 +1,7 @@
 """Validate in-memory data only. Never execute an imported manifest."""
 import argparse
 import json
+import re
 from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
@@ -29,8 +30,33 @@ def load(raw, is_yaml=False):
         if isinstance(tok, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken)):
             raise ValueError("unsupported YAML feature")
 
+    # A private resolver tree: never change SafeLoader for the rest of the host.
+    # PyYAML otherwise treats on/yes as booleans and 12:34 as base-60.
     class Loader(yaml.SafeLoader):
-        pass
+        yaml_implicit_resolvers = {
+            key: [(tag, pattern) for tag, pattern in entries
+                  if tag.rsplit(':', 1)[-1] not in ('int', 'bool', 'float', 'timestamp')]
+            for key, entries in yaml.SafeLoader.yaml_implicit_resolvers.items()
+        }
+
+    def integer(loader, node):
+        if not re.fullmatch(r'[+-]?(?:0|[1-9][0-9]*)', node.value):
+            raise ValueError('ambiguous integer')
+        return int(node.value)
+
+    def reject_float(loader, node):
+        raise ValueError('manifest requires decimal integers')
+
+    Loader.add_implicit_resolver('tag:yaml.org,2002:bool',
+        re.compile(r'^(?:true|True|TRUE|false|False|FALSE)$'), list('tTfF'))
+    Loader.add_implicit_resolver('tag:yaml.org,2002:int',
+        re.compile(r'^[+-]?(?:[0-9][0-9_]*|0[xX][A-Fa-f0-9_]+|0[oO][0-7_]+|0[bB][01_]+)$'),
+        list('+-0123456789'))
+    Loader.add_implicit_resolver('tag:yaml.org,2002:float',
+        re.compile(r'^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?|\.(?:inf|Inf|INF|nan|NaN|NAN))$'),
+        list('+-0123456789.'))
+    Loader.add_constructor("tag:yaml.org,2002:int", integer)
+    Loader.add_constructor("tag:yaml.org,2002:float", reject_float)
 
     Loader.add_constructor("tag:yaml.org,2002:map",
                            lambda loader, node: unique(loader.construct_pairs(node, deep=True)))
@@ -49,6 +75,8 @@ def check(manifest, snapshot=None):
                     validator = Draft202012Validator(branch)
         for err in validator.iter_errors(data):
             errors.append(f'{key}{err.json_path}: {err.validator}')
+    if not errors and manifest["id"] in manifest.get("dependsOn", []):
+        errors.append("self dependency")
     if not errors and snapshot is not None:
         if manifest.get("profile") != "ai" or snapshot["serviceId"] != manifest["id"]:
             errors.append("AI profile or serviceId mismatch")
