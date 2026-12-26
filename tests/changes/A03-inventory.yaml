@@ -1,0 +1,24 @@
+- kind: feature
+  behavior: A03 离线盘点只接受限定为盘点的材料和脱敏代号，拒绝重复键、明文及空表
+  sources: [inventory/redacted/check_inventory.py]
+  tests:
+    - tests/test_inventory.py::test_requires_inventory_scope_and_redacted_authorization
+    - tests/test_inventory.py::test_rejects_unredacted_or_ambiguous_input_without_echo
+  review: 空表、错误授权范围和伪造私密值已验证拒绝且不回显。代号无法证明权限或资料真实性，保留人工核验和固定枚举。
+- kind: feature
+  behavior: T04 展示触发到回执的依赖图，检查唯一旧入口和各目标的旧写者
+  sources: [inventory/redacted/check_inventory.py]
+  tests:
+    - tests/test_inventory.py::test_fixture_graph_and_scope
+    - tests/test_inventory.py::test_exactly_one_active_legacy_trigger
+    - tests/test_inventory.py::test_one_known_legacy_writer_per_target
+  review: 虚构五段链路可重放，双触发、双写者和跨卡目标冲突均拒绝。仍须对照现场资料防漏报，T04 保持阻塞。
+- kind: feature
+  behavior: 按迁移手册五项评分列出离线候选，排除缺少独立回退、依赖旧网关或有外写风险的单元
+  sources: [inventory/redacted/check_inventory.py]
+  tests:
+    - tests/test_inventory.py::test_ranking_and_tie_require_human_decision
+    - tests/test_inventory.py::test_rollback_and_replay_blockers
+    - tests/test_inventory.py::test_rejects_global_or_unverified_switch
+    - tests/test_inventory.py::test_gateway_blocks_even_a_high_score
+  review: 复核了并列、高分但依赖网关、全局和复用开关的反例。评分不能授权切换，独立回退证据和现场授权须分别核对。
