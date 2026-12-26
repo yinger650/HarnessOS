@@ -1,0 +1,46 @@
+- kind: feature
+  behavior: 提交中每项功能关联改动过的测试，修复必须关联经校验的复盘
+  sources: [tools/quality.py]
+  tests:
+    - tests/test_quality.py::test_requires_coverage_for_each_source
+    - tests/test_quality.py::test_requires_changed_test_with_real_name
+    - tests/test_quality.py::test_other_test_or_comment_is_not_enough
+    - tests/test_quality.py::test_fix_needs_matching_changed_case
+    - tests/test_quality.py::test_draft_cannot_count_as_verified
+    - tests/test_quality.py::test_mixed_changes_and_upcoming_languages
+- kind: feature
+  behavior: 通过离线查询和只读 MCP 工具检索可复用的修复与预防规则
+  sources:
+    - .agents/skills/hos-service/scripts/knowledge.py
+    - .agents/skills/hos-service/scripts/bridge.py
+  tests:
+    - tests/test_knowledge.py::test_offline_lookup
+    - tests/test_knowledge.py::test_shared_symptom_ranking
+    - tests/test_knowledge.py::test_no_path_or_private_draft_lookup
+    - tests/test_knowledge.py::test_mcp_returns_solution_and_never_reads_a_path
+- kind: fix
+  behavior: 自检提前中断时记录失败阶段并生成本地草稿，保留旧证据
+  sources:
+    - .agents/skills/hos-service/scripts/knowledge.py
+    - .agents/skills/hos-service/scripts/smoke.py
+  tests:
+    - tests/test_report.py::test_unexpected_error_creates_private_draft
+    - tests/test_report.py::test_previous_output_cannot_be_replaced
+    - tests/test_knowledge.py::test_draft_is_private_and_exclusive
+  lesson: KB-smoke-report
+- kind: fix
+  behavior: 先检查 MCP 错误和结构化响应类型再读取结果
+  sources: [.agents/skills/hos-service/scripts/smoke.py]
+  tests: [tests/test_knowledge.py::test_structured_content_contract]
+  lesson: KB-mcp-result
+- kind: feature
+  behavior: 本地与 PR 执行相同的差异检查、静态校验、单测和离线验收
+  sources: [tools/verify.sh, .github/workflows/quality.yml]
+  tests:
+    - tests/test_pipeline.py::test_workflow_has_read_only_pull_request_checks
+    - tests/test_pipeline.py::test_local_check_stops_on_missing_base
+- kind: fix
+  behavior: 校验项目文档的真实断链，排除私人复盘草稿和第三方依赖
+  sources: [tools/check.py]
+  tests: [tests/test_pipeline.py::test_private_evidence_not_treated_as_repository_docs]
+  lesson: KB-doc-scope

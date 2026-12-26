@@ -4,6 +4,10 @@
 
 ![HarnessOS 服务目录原型](prototype/HOS.png)
 
+## 测试与复盘
+
+先查 [故障知识库](knowledge/README.md)，再写可复现的测试。每个功能关联命名用例，每项修复保留原因、改动、回归结果与预防规则。使用 Agent 时可以直接询问 “请用 hos_search_knowledge 搜索 structuredContent，核对适用版本再排查”。
+
 ## Fork 与扩展
 
 欢迎在 GitHub 上 Fork 本仓库，在自己的分支中扩展服务模板、One Page 示例和适配器。可从 [页面协议](docs/09-onepage.md) 和 [示例快照](examples/onepage.json) 入手。修改后运行 `python3 tools/check.py`，希望贡献回主仓库时请提交 Pull Request，附上脱敏样例和测试结果。

@@ -1,0 +1,26 @@
+name: HarnessOS quality
+"on":
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled, unlabeled]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r .agents/skills/hos-service/requirements.txt
+      - name: Test changed behavior and verify playbooks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          IS_FIX: ${{ startsWith(github.event.pull_request.title, 'fix:') || startsWith(github.event.pull_request.title, 'fix(') || startsWith(github.event.pull_request.title, '修复') || contains(github.event.pull_request.labels.*.name, 'bug') }}
+        run: bash tools/verify.sh "$BASE"
