@@ -6,7 +6,7 @@
     - tests/test_mac_probe.py::test_root_and_invalid_ports_do_not_run_commands
     - tests/test_mac_probe.py::test_desktop_and_directory_boundaries
     - tests/test_mac_probe.py::test_read_only_baseline_and_redaction
-  review: Linux 实跑拒绝非 Mac，模拟验证 root、非法端口、目录属主和权限、前台账户不符均阻塞。保持只读检查，真机另核桌面、TCC 与钥匙串依赖，禁止由 GUI 域推断授权。
+  review: Linux 实跑拒绝非 Mac，在 Linux 模拟 Darwin 测试发现时也覆盖拒绝分支，避免跳过映射用例。模拟验证 root、非法端口、目录属主和权限、前台账户不符均阻塞。保持只读检查，真机另核桌面、TCC 与钥匙串依赖，禁止由 GUI 域推断授权。
 - kind: feature
   behavior: T03 脱敏采集系统版本、架构、空闲睡眠和 TCP 监听状态，逐项隔离诊断与超时
   sources: [platform/probe/mac_probe.py]

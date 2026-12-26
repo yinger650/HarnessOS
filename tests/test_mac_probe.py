@@ -1,11 +1,11 @@
 """T03 offline checks. Never query the real login domain, listeners or power state."""
+import io
 import json
 import os
 from pathlib import Path
 import runpy
 import stat
 import subprocess
-import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -19,18 +19,24 @@ SECRET = b"PRIVATE_TOKEN=/Users/sensitive/test"
 
 
 class ProbeCLI(unittest.TestCase):
-    @unittest.skipIf(sys.platform == "darwin", "Only run the unsupported-platform CLI here")
     def test_non_mac_is_blocked(self):
-        with tempfile.TemporaryDirectory() as home:
-            result = subprocess.run(
-                [sys.executable, "-I", "-B", SCRIPT, "--port", PORT],
-                env={"HOS_HOME": home}, capture_output=True, timeout=5,
-            )
-            self.assertEqual(result.returncode, 1)
-            self.assertEqual(result.stderr, b"")
-            self.assertEqual(json.loads(result.stdout), {
+        with (
+            tempfile.TemporaryDirectory() as home,
+            patch.dict(os.environ, {"HOS_HOME": home}),
+            patch("sys.platform", "linux"),
+            patch("sys.argv", [str(SCRIPT), "--port", PORT]),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            patch("subprocess.run") as commands,
+        ):
+            with self.assertRaises(SystemExit) as result:
+                runpy.run_path(str(SCRIPT), run_name="__main__")
+            self.assertEqual(result.exception.code, 1)
+            self.assertEqual(stderr.getvalue(), "")
+            self.assertEqual(json.loads(stdout.getvalue()), {
                 "case": "T03", "status": "BLOCKED", "reason": "macos_required",
             })
+            commands.assert_not_called()
             self.assertEqual(os.listdir(home), [])
 
     def test_private_home_rejects_link_with_trailing_slash(self):
