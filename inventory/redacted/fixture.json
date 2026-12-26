@@ -1,0 +1,38 @@
+{
+  "mode": "fixture",
+  "scope": "inventory-only",
+  "authorization": "fixture",
+  "cards": [
+    {
+      "id": "unit-001",
+      "owner": "role-001",
+      "profile": "profile-001",
+      "source": "source-001",
+      "kind": "job",
+      "classification": "ai",
+      "audit": "proof-001",
+      "triggers": [
+        {"id": "trigger-001", "source": "openclaw", "state": "active"},
+        {"id": "trigger-002", "source": "cron", "state": "disabled"}
+      ],
+      "context": ["snapshot", "model"],
+      "tools": ["tool-001"],
+      "credentials": [
+        {"ref": "cred-001", "source": "keychain", "access": "read"}
+      ],
+      "legacyWriter": "writer-001",
+      "outputs": [
+        {"target": "target-001", "effect": "artifact", "writers": ["writer-001"]}
+      ],
+      "receipt": "receipt-001",
+      "offlineReplay": "proof-002",
+      "oldOutput": "proof-003",
+      "rollback": {
+        "owner": "role-002",
+        "scope": "unit",
+        "switch": "switch-001",
+        "proof": "proof-004"
+      }
+    }
+  ]
+}
