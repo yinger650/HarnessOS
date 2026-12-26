@@ -1,0 +1,25 @@
+- kind: feature
+  behavior: T05 固定时钟回放三条离线输入，按来源去重，写后崩溃可核对，冲突时保留已有产物
+  sources: [tests/fixtures/replay.py]
+  tests:
+    - tests/test_fixtures.py::test_digest_twice_offline
+    - tests/test_fixtures.py::test_digest_crash_recovery_and_conflict
+    - tests/test_fixtures.py::test_digest_rejects_links
+  review: 禁用网络及外部命令后两次输出相同，已核对冻结摘要、文件身份和冲突后原文。继续使用独立临时目录，不把合成数据当成生产幂等证明。
+- kind: feature
+  behavior: T06 可控就绪、正常停止、慢停、忽略 TERM、非零退出、输出洪峰与派生子进程
+  sources: [tests/fixtures/process.py]
+  tests:
+    - tests/test_fixtures.py::test_delay_and_normal_stop
+    - tests/test_fixtures.py::test_crash_and_log_flood
+    - tests/test_fixtures.py::test_slow_stop_and_ignored_term
+    - tests/test_fixtures.py::test_child_reaped_before_parent_exits
+    - tests/test_fixtures.py::test_worker_has_a_deadline
+  review: Linux 上逐条等待带运行标记的事件、核对退出码和子进程回收。信号始终发给本次启动的进程，限制存活时间，Darwin 行为待真机验证。
+- kind: feature
+  behavior: T46 按固定名称离线重放六种页面录制，未授权响应只含错误
+  sources: [tests/fixtures/replay.py]
+  tests:
+    - tests/test_fixtures.py::test_page_recordings
+    - tests/test_fixtures.py::test_page_selector_rejects_paths
+  review: 逐个命令重放并用现行契约验证所有非空页面，核对陈旧时长、403 字段和正文上限。拒绝自定义文件路径，真实鉴权和样式另行联调。
