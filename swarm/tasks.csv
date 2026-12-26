@@ -1,8 +1,8 @@
 ﻿id,milestone,owner,title,paths,depends,acceptance,status,tests,assignee,base,branch,leaseUntil,evidence
-A01,M0,架构,契约与构建,contracts/ cmd骨架 根构建文件,,冻结 Schema、OpenAPI、生成类型及 CI 目标，拒绝缺页 AI，旧普通服务仍可注册,READY,T01 T02 T45,,,,,
-A02,M0,平台,Mac 能力探针,platform/probe/,,记录架构、登录域、权限、休眠与端口基线,READY,T03,,,,,
-A03,M0,迁移,盘点与试点选择,inventory/redacted/,,服务卡、触发图、回退人、可逆开关,READY,T04,,,,,
-A04,M0,质量,离线夹具,tests/fixtures/,,假时钟、输出捕获、故障进程和回放基线，六种可独立重放,READY,T05 T06 T46,,,,,
+A01,M0,架构,契约与构建,contracts/ cmd骨架 根构建文件,,冻结 Schema、OpenAPI、生成类型及 CI 目标，拒绝缺页 AI，旧普通服务仍可注册,REVIEW,T01 T02 T45,coordinator,4569e7c,hos/A01-contracts,,swarm/reports/M0-01.md PR#26
+A02,M0,平台,Mac 能力探针,platform/probe/,,记录架构、登录域、权限、休眠与端口基线,BLOCKED,T03,mac,4569e7c,hos/A02-mac-probe,,swarm/reports/M0-01.md PR#25
+A03,M0,迁移,盘点与试点选择,inventory/redacted/,,服务卡、触发图、回退人、可逆开关,BLOCKED,T04,inventory,4569e7c,hos/A03-inventory,,swarm/reports/M0-01.md PR#23
+A04,M0,质量,离线夹具,tests/fixtures/,,假时钟、输出捕获、故障进程和回放基线，六种可独立重放,REVIEW,T05 T06 T46,review,4569e7c,hos/A04-fixtures,,swarm/reports/M0-01.md PR#24
 B01,M1,存储,注册与事务,internal/store/,A01,迁移、备份、操作幂等和恢复,BACKLOG,T07 T08 T09,,,,,
 B02,M1,运行器,Darwin 进程组,internal/runtime/,A01 A02 A04,可控启动、停止、防错杀,BACKLOG,T10 T11 T12 T13,,,,,
 B03,M1,监控,指标与日志,internal/metrics/ internal/logs/,A01 A04,资源样本、阈值、脱敏和轮转,BACKLOG,T14 T15 T16 T17,,,,,
