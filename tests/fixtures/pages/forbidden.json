@@ -1,0 +1,9 @@
+{
+  "status": 403,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "无权读取此页面。",
+    "retryable": false,
+    "requestId": "req-fixture"
+  }
+}
