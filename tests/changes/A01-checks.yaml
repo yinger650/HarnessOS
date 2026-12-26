@@ -4,6 +4,7 @@
   tests:
     - tests/test_gate_execution.py::test_undiscovered_and_skipped_methods_never_count
     - tests/test_gate_execution.py::test_unexecuted_references_and_empty_suite_fail_closed
+    - tests/test_gate_execution.py::test_nested_discovery_preserves_real_test_module
     - tests/test_pipeline.py::test_workflow_has_read_only_pull_request_checks
     - tests/test_quality.py::test_other_test_or_comment_is_not_enough
   lesson: KB-unittest-discovery

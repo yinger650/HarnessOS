@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import yaml
@@ -27,7 +28,9 @@ class ExecutionTest(unittest.TestCase):
         self.entry = dict(kind='feature', behavior='start returns 7', sources=[self.source],
                           tests=[self.ref], review='Exercised cold start and repeat calls.')
         (self.root / self.test).write_text('def test_start(): assert False')
-        self.addCleanup(sys.modules.pop, 'test_sample', None)
+        self.enterContext(patch.dict(sys.modules))
+        self.enterContext(patch.object(sys, 'path', sys.path.copy()))
+        sys.modules.pop('test_sample', None)
 
     def gate(self, record):
         (self.root / self.record).write_text(yaml.safe_dump([record]))
@@ -74,3 +77,15 @@ class ExecutionTest(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / '.github/workflows/quality.yml').read_text())
         self.assertIn('quality', workflow['jobs'])
         self.assertIn({'context': 'quality', 'integration_id': 15368}, status['required_status_checks'])
+
+
+class IsolationTest(unittest.TestCase):
+    def test_nested_discovery_preserves_real_test_module(self):
+        real = object()
+        path = list(sys.path)
+        with patch.dict(sys.modules, {'test_sample': real}):
+            case = ExecutionTest('test_undiscovered_and_skipped_methods_never_count')
+            result = case.run()
+            self.assertTrue(result.wasSuccessful(), result.errors)
+            self.assertIs(sys.modules.get('test_sample'), real)
+            self.assertEqual(sys.path, path)
