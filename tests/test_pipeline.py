@@ -18,7 +18,7 @@ class PipelineTest(unittest.TestCase):
         steps = data['jobs']['quality']['steps']
         self.assertTrue(any('tools/verify.sh' in s.get('run', '') for s in steps))
         script = (ROOT / 'tools/verify.sh').read_text()
-        for part in ('tools/check.py','tools/quality.py','unittest discover','scripts/smoke.py'):
+        for part in ('tools/check.py','tools/quality.py','--run-tests','scripts/smoke.py'):
             self.assertIn(part, script)
 
     def test_local_check_stops_on_missing_base(self):

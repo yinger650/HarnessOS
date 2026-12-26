@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import inspect
+import unittest
 
 import yaml
 
@@ -25,7 +27,8 @@ def needs_test(name):
     if TEST_NAME.fullmatch(path.name) or name == 'Guide.html':
         return False
     return (path.suffix in CODE or name.startswith('contracts/') or
-            name in ('Makefile', 'Dockerfile') or name.startswith('.github/workflows/'))
+            name in ('Makefile', 'Dockerfile', '.github/main.ruleset.json', 'go.mod', 'go.sum',
+                     'package.json', 'package-lock.json', 'tsconfig.json', 'requirements-dev.txt') or name.startswith('.github/workflows/'))
 
 
 def safe_file(root, name):
@@ -34,7 +37,8 @@ def safe_file(root, name):
 
 
 def python_test(text, symbol):
-    return [ast.dump(node) for node in ast.walk(ast.parse(text))
+    return [ast.dump(node) for cls in ast.parse(text).body if isinstance(cls, ast.ClassDef)
+            for node in cls.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == symbol]
 
 
@@ -50,10 +54,19 @@ def test_exists(root, ref, previous=None):
     if file.endswith('.py'):
         nodes = python_test(text, symbol)
         before = python_test((previous or {}).get(file, ''), symbol)
-        return symbol.startswith('test_') and bool(nodes) and nodes != before
+        return symbol.startswith('test_') and len(nodes) == 1 and nodes != before
     if file.endswith('.go'):
         return symbol.startswith('Test') and bool(re.search(r'^func\s+' + re.escape(symbol) + r'\s*\(', text, re.M))
     return bool(re.search(r"""\b(?:test|it)\s*\(\s*['"]""" + re.escape(symbol) + """['"]""", text))
+
+
+def regression_refs(sections):
+    return set(re.findall(r'[\w./-]+::[\w-]+', sections.get('回归验证', '')))
+
+
+def case_sections(text):
+    parts = re.split(r'^## (.+)$', text, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
 
 
 def check_case(root, path):
@@ -63,23 +76,47 @@ def check_case(root, path):
     errors = []
     if not text.startswith('# ' + path.stem + ' ') or re.search(r'待验证|\b(?:TODO|TBD)\b', text):
         errors.append(f'{path}: unfinished entry or invalid heading')
-    parts = re.split(r'^## (.+)$', text, flags=re.M)
-    sections = dict(zip(parts[1::2], parts[2::2]))
+    sections = case_sections(text)
     for name in SECTIONS:
         if not sections.get(name, '').strip():
             errors.append(f'{path}: missing {name}')
-    refs = re.findall(r'[\w./-]+::[\w-]+', sections.get('回归验证', ''))
+    refs = regression_refs(sections)
     if not refs or not all(test_exists(root, ref) for ref in refs):
         errors.append(f'{path}: invalid regression test reference')
     return errors
 
 
-def evaluate(root, changed, fix=False, previous=None):
+def run_tests(root, required, stream=None):
+    """Only a successful TestCase method from the mapped file counts."""
+    passed = set()
+
+    class Result(unittest.TextTestResult):
+        def addSuccess(self, test):
+            super().addSuccess(test)
+            method = getattr(test, test._testMethodName)
+            if inspect.iscoroutinefunction(method) and not isinstance(test, unittest.IsolatedAsyncioTestCase):
+                return
+            path = Path(inspect.getfile(type(test))).resolve()
+            if path.is_relative_to(root.resolve()):
+                passed.add(f'{path.relative_to(root.resolve()).as_posix()}::{test._testMethodName}')
+
+    suite = unittest.TestLoader().discover(str(root / 'tests'), pattern='test_*.py')
+    result = unittest.TextTestRunner(stream=stream, resultclass=Result, verbosity=2).run(suite)
+    errors = []
+    if not result.wasSuccessful() or not result.testsRun:
+        errors.append('Test suite failed or was empty')
+    for ref in sorted(required - passed):
+        errors.append(f'{ref}: mapped test did not execute successfully')
+    return errors
+
+
+def evaluate(root, changed, fix=False, previous=None, run=False):
     errors = []
     for case in sorted((root / KB).glob('*.md')):
         errors.extend(check_case(root, case.relative_to(root)))
     sources = {name for name in changed if needs_test(name)}
     covered = set()
+    required = set()
     has_fix = False
     for name in sorted(changed):
         record = Path(name)
@@ -96,6 +133,10 @@ def evaluate(root, changed, fix=False, previous=None):
             behavior = entry.get('behavior')
             if not isinstance(behavior, str) or not behavior.strip():
                 errors.append(f'{name}: describe the behavior')
+            review = entry.get('review')
+            if not isinstance(review, str) or not review.strip() or re.search(
+                    r'待验证|待补充|\b(?:TODO|TBD)\b', review, re.I):
+                errors.append(f'{name}: include a review with results and risks')
             files = entry.get('sources')
             refs = entry.get('tests')
             if not isinstance(files, list) or not files or not all(isinstance(s, str) and s in sources for s in files):
@@ -107,6 +148,8 @@ def evaluate(root, changed, fix=False, previous=None):
             for ref in refs:
                 if not isinstance(ref, str) or ref.split('::')[0] not in changed or not test_exists(root, ref, previous):
                     errors.append(f'{name}: missing or unchanged test {ref}')
+                else:
+                    required.add(ref)
             if entry['kind'] == 'fix':
                 has_fix = True
                 lesson = entry.get('lesson', '')
@@ -116,13 +159,15 @@ def evaluate(root, changed, fix=False, previous=None):
                 case = str(KB / (lesson + '.md'))
                 if case not in changed or not safe_file(root, case):
                     errors.append(f'{name}: add or update {case}')
-                elif not any(str(ref) in (root / case).read_text() for ref in refs):
+                elif regression_refs(case_sections((root / case).read_text())).isdisjoint(map(str, refs)):
                     errors.append(f'{name}: cite the regression test in {case}')
             covered.update(files)
     if fix and sources and not has_fix:
         errors.append('Fix PR requires a fix record and regression case')
     for name in sorted(sources - covered):
         errors.append(f'{name}: no test mapping in tests/changes/*.yaml')
+    if run and not errors:
+        errors.extend(run_tests(root, required))
     return errors
 
 
@@ -130,6 +175,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', help='Git base commit; omit for playbook lint only')
     parser.add_argument('--fix', action='store_true')
+    parser.add_argument('--run-tests', action='store_true', help='run unittest and verify every mapped result')
     args = parser.parse_args()
     changed = set()
     previous = {}
@@ -142,7 +188,7 @@ def main():
         for name in git('diff', '--name-only', '--no-renames', '--diff-filter=M', '-z', base, '--').split('\0'):
             if TEST_NAME.fullmatch(Path(name).name) and name.endswith('.py'):
                 previous[name] = git('show', f'{base}:{name}')
-    errors = evaluate(ROOT, changed, args.fix, previous)
+    errors = evaluate(ROOT, changed, args.fix, previous, run=args.run_tests)
     if errors:
         print(*errors, sep='\n', file=sys.stderr)
         return 1
