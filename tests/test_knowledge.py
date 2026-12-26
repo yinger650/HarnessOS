@@ -1,5 +1,4 @@
 import asyncio
-import json
 import subprocess
 import sys
 import tempfile
@@ -14,11 +13,15 @@ import bridge
 
 class KnowledgeTest(unittest.TestCase):
     def test_offline_lookup(self):
-        for query in ('KB-smoke-report', 'FileNotFoundError', '复盘草稿'):
+        for query in ('KB-smoke-report', 'FileNotFoundError', '自检 复盘草稿'):
             hit = knowledge.search(query)[0]
             self.assertEqual(hit['id'], 'KB-smoke-report')
             self.assertIn('回归验证', hit['content'])
             self.assertIn('预防规则', hit['content'])
+        # A shared symptom can have several causes. Rank the title match first.
+        ids = [m['id'] for m in knowledge.search('复盘草稿')]
+        self.assertEqual(ids[0], 'KB-doc-scope')
+        self.assertIn('KB-smoke-report', ids)
         proc = subprocess.run([sys.executable, str(SCRIPTS/'knowledge.py'), 'search', 'structuredContent'],
                               capture_output=True, text=True, check=True)
         self.assertIn('KB-mcp-result', proc.stdout)
