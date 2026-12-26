@@ -33,3 +33,19 @@ Swarm 是并行开发方式。协调者唯一写任务表，实际代理数量�
 ## 测试与复盘并行规则
 
 [测试与故障知识库](../knowledge/README.md) 适用于所有里程碑。协调者把每项行为、测试与复盘责任分配到对应 Issue，允许在已分配模块外同步提交本任务的测试、映射和 KB 条目。每个 PR 使用独立映射文件。若两人命中同一根因，指定一人更新既有条目。评审必须检查先失败后通过的证据，复现失败或根因未明时保持问题开放。
+
+## 启用 GitHub 主分支保护
+
+由仓库管理员在本地已登录的 GitHub CLI 上执行一次。先核对仓库和现有规则，已存在同名规则时应复核差异，避免重复创建。以下命令仅针对上游，Fork 需替换仓库名。
+
+~~~sh
+repo=yinger650/HarnessOS
+gh api "repos/$repo/rulesets" --jq '.[] | [.name, .enforcement]'
+gh api --method POST "repos/$repo/rulesets" --input .github/main.ruleset.json
+gh api "repos/$repo/rules/branches/main" --jq '.[] | [.type, .parameters]'
+gh api "repos/$repo/branches/main" --jq .protected
+~~~
+
+[规则集](../.github/main.ruleset.json) 要求 main 经 PR、跟上主干、解决所有评审讨论，并通过 GitHub Actions 的 quality。该任务同时执行行为测试与复盘检查。规则禁止强推和删除，不配置绕过者。独立重放记在 PR 内，同一账号下运行的多个 Agent 不计作不同 GitHub 审批者。变更门槛文件时评审者逐项核对执行路径、权限和反例。
+
+以服务端回读为准。规则集文件入库不会自行生效。若收到 403 或检查缺失，保持 PR 打开，协调者联系有 Administration 写权限的管理员，禁止直接推 main。

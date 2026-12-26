@@ -4,19 +4,20 @@
 
 | 看到什么 | 先查什么 | 复盘 |
 |---|---|---|
+| 测试有失败断言但检查仍绿 | 核对本轮真实执行的方法和跳过项 | [KB-unittest-discovery](../.agents/skills/hos-service/references/knowledge/KB-unittest-discovery.md) |
 | 自检列表全绿，但 passed=false | 退出码、failure.stage 与缺失的检查项 | [KB-smoke-report](../.agents/skills/hos-service/references/knowledge/KB-smoke-report.md) |
 | MCP 列出了工具，取结果时报 NoneType | isError 与 structuredContent 类型 | [KB-mcp-result](../.agents/skills/hos-service/references/knowledge/KB-mcp-result.md) |
 | 文档校验在私有目录或依赖中报断链 | 报错路径和扫描范围 | [KB-doc-scope](../.agents/skills/hos-service/references/knowledge/KB-doc-scope.md) |
 | 新增知识后检索用例命中其他条目 | 用编号定位，隔离排序样本 | [KB-lookup-ranking](../.agents/skills/hos-service/references/knowledge/KB-lookup-ranking.md) |
 
-[浏览全部案例](../.agents/skills/hos-service/references/knowledge) · [行为与测试的对应示例](../tests/changes/A01-quality.yaml) · [完整测试策略](../docs/06-testing.md)
+[浏览全部案例](../.agents/skills/hos-service/references/knowledge) · [行为与测试的对应示例](../tests/changes/A01-checks.yaml) · [完整测试策略](../docs/06-testing.md)
 
 ## 在下一次改代码前
 
 1. 读 [AGENTS.md](../AGENTS.md) 和受影响的契约。搜索错误码、组件名或高风险动作，记下适用规则及例外。没有命中也要说明搜索范围。
 2. 把每项外部可观察的行为写成可失败的用例。功能至少有正常和失败边界；缺陷用原始最小输入先复现。记录旧结果，区分真正的断言失败与环境故障。
 3. 实现最小改动，重跑命中的回归测试和相关套件。平台条件不足时记录 BLOCKED 或 NOT RUN。模拟结果不能代替真机。
-4. 每项行为在 tests/changes/ 下的本次独立 YAML 中列出。每次 PR 用不同文件，避免 Swarm 多人抢改同一台账。修复填 kind 为 fix，附 lesson。PR 标题用 fix: 或标 bug。请评审者核对测试断言真的覆盖改动。
+4. 每项行为在 tests/changes/ 下的本次独立 YAML 中列出。每条记录的 review 字段写明实测结论、风险或防复发措施。每次 PR 用不同文件，避免 Swarm 多人抢改同一台账。修复填 kind 为 fix，附 lesson。PR 标题用 fix: 或标 bug。请评审者核对测试断言真的覆盖改动。
 5. 失败或用户反馈进入下方复盘流程。关闭问题前，换一位 Agent 只读案例，在隔离环境按文档重放并记录结果。
 
 ### 本地查找
@@ -56,6 +57,6 @@ bash tools/verify.sh origin/main --fix
 
 命令比较共同祖先与当前工作区，包括未忽略的新文件。它核对代码、契约、工作流与测试路径，校验修复记录是否引用本次更新的案例及回归用例。只查库可运行 python3 tools/quality.py。结构校验不执行 YAML 或案例中的命令。
 
-- Python 用 tests/test_*.py 及 test_ 开头的函数，比较命名测试的语法树。对 Go 和 JS/TS 识别 *_test.go、*.test.*、*.spec.* 及命名用例，暂只检查文件与名字。新增语言或独立套件时，同步接入真实测试命令。
+- 映射引用 tests/test_*.py 中 unittest.TestCase 的 test_ 方法，同文件方法名须唯一。单独的 quality.py 做静态检查，verify.sh 还会运行单测，逐项核对成功结果。裸函数、跳过、预期失败或未执行均不能计入。其他语言用 Python 测试调用实际运行器，校验输出和退出码，禁止仅引用源码中的测试名。
 - 自动执行范围是仓库资料检查、Python unittest 和内置 MCP 样例。真机、生产试点、业务回放与未来各语言的测试仍需按对应 Issue 执行。纯文档不要求伪造代码测试。工具无法从文件差异推断每一项业务需求或证明先后顺序，评审者必须核对行为清单、失败证据、修复后结果和未测范围。
 - 测试失败或复盘缺失时不标 DONE。CI 检查与 GitHub 分支保护分开管理。没有配置必需状态检查时，评审人负责拦住缺证据的合并。

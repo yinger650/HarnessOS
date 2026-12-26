@@ -7,9 +7,8 @@ args=(--base "$base")
 if [[ "${IS_FIX:-}" == true || "${2:-}" == --fix ]]; then
   args+=(--fix)
 fi
-python3 tools/quality.py "${args[@]}"
+python3 tools/quality.py --run-tests "${args[@]}"
 python3 tools/check.py
-python3 -m unittest discover -s tests -p 'test_*.py' -v
 mkdir -p evidence
 out=$(mktemp -d evidence/quality.XXXXXXXX)
 echo "Local evidence: $out/smoke"
