@@ -58,6 +58,7 @@ func TestRejectInvalid(t *testing.T) {
 		raw + "id: duplicate\n", raw + "---\n{}", raw + "unknown: anything\n",
 		raw + "flag: &bad true\n", strings.Replace(raw, "fixture-worker", "!!str fixture-worker", 1),
 		strings.Replace(raw, "fixture-worker", "../other", 1),
+		strings.Replace(raw, "fixture-worker", `"fixture-worker\n"`, 1),
 		strings.Replace(raw, "/opt/hos-demo/worker", "/opt/../unsafe", 1),
 		strings.Replace(raw, "hos.dev/v1", "hos.dev/v2", 1),
 		strings.Split(raw, "onePage:")[0], strings.Repeat(" ", 65537),

@@ -87,6 +87,8 @@ class ContractsTest(unittest.TestCase):
         doc = yaml.safe_load((ROOT / 'contracts/openapi.yaml').read_text())
         self.assertEqual(doc['openapi'], '3.1.0')
         check_api(doc, base_uri=(ROOT / 'contracts/openapi.yaml').as_uri())
+        param = doc['components']['parameters']['Id']['schema']
+        self.assertFalse(Draft202012Validator(param).is_valid('job\n'))
         paths = doc['paths']
         service = '/services/{id}'
         for suffix, verb in [('', 'put'), ('', 'delete'), ('/actions', 'post'), ('/override', 'put')]:
@@ -155,3 +157,19 @@ class ContractsTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0 if valid else 2)
                     self.assertEqual((validate.validate(raw)['valid'], json.loads(result.stdout)['valid']),
                                      (valid, valid))
+
+    def test_identifiers_require_a_full_string_match(self):
+        fixtures = [('worker', {'id': 'fixture-worker\n'}), ('job', {'version': '0.1.0\n'}),
+                    ('job', {'dependsOn': ['app\n']}), ('worker', {'secretRefs': ['key\n']}),
+                    ('job', {'dailyUTC': '03:00\n'}), ('managed', {'adapterRef': 'redis\n'})]
+        for kind, patch in fixtures:
+            data = validate.load(example(kind + '.yaml'), True)
+            with self.subTest(field=next(iter(patch))):
+                self.assertFalse(validate.validate(json.dumps({**data, **patch}))['valid'])
+        page = json.loads(example('onepage.json'))
+        schema = Draft202012Validator(validate.SCHEMAS['onepage'])
+        self.assertTrue(schema.is_valid(page))
+        self.assertFalse(schema.is_valid(dict(page, serviceId='digest-shadow\n')))
+        data = validate.load(example('worker.yaml'), True)
+        data['argv'].append('multiline\nargument')
+        self.assertTrue(validate.validate(json.dumps(data))['valid'])

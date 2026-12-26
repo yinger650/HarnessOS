@@ -60,3 +60,17 @@
     - tests/test_contracts.py::test_typescript_round_trip_and_drift
   lesson: KB-yaml-scalars
   review: 独立复核发现旧 Python 解析器把 1:30 当成端口 90。使用私有解析规则，拒绝含糊的数值输入，逐例对比真实 CLI 结果，保持宿主默认加载器不变。
+- kind: fix
+  behavior: 对所有使用整串匹配的清单和页面字段拒绝结尾换行，允许普通参数原文
+  sources:
+    - contracts/service.schema.json
+    - contracts/onepage.schema.json
+    - contracts/openapi.yaml
+    - .agents/skills/hos-service/references/service.schema.json
+    - .agents/skills/hos-service/references/onepage.schema.json
+  tests:
+    - tests/test_contracts.py::test_identifiers_require_a_full_string_match
+    - tests/test_contracts.py::test_executable_go_contracts
+    - tests/test_contracts.py::test_control_plane_and_one_page
+  lesson: KB-schema-line-end
+  review: 在旧版复现六类清单字段及页面 ID 的误放行。只修正有格式约束的输入，保留普通参数的换行，不做全局裁剪。
