@@ -1,0 +1,37 @@
+{
+  "mode": "redacted",
+  "scope": "inventory-only",
+  "authorization": null,
+  "cards": [
+    {
+      "id": null,
+      "owner": null,
+      "profile": null,
+      "source": null,
+      "kind": null,
+      "classification": null,
+      "audit": null,
+      "triggers": [
+        {"id": null, "source": null, "state": null}
+      ],
+      "context": [],
+      "tools": [],
+      "credentials": [
+        {"ref": null, "source": null, "access": null}
+      ],
+      "legacyWriter": null,
+      "outputs": [
+        {"target": null, "effect": null, "writers": []}
+      ],
+      "receipt": null,
+      "offlineReplay": null,
+      "oldOutput": null,
+      "rollback": {
+        "owner": null,
+        "scope": null,
+        "switch": null,
+        "proof": null
+      }
+    }
+  ]
+}
