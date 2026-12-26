@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "clock": "2026-01-01T01:30:00Z",
+  "receivedAt": "2026-01-01T01:30:00Z",
+  "snapshot": {
+    "version": "hos.page/v1",
+    "serviceId": "digest-shadow",
+    "title": "今日研究简报",
+    "runId": "r-error",
+    "sequence": 2,
+    "state": "failed",
+    "summary": "输入缺少来源编号。请检查导出文件后重试。",
+    "stages": [
+      {
+        "label": "检查输入",
+        "status": "failed"
+      }
+    ]
+  }
+}

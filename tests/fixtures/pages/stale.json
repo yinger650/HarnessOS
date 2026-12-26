@@ -1,0 +1,20 @@
+{
+  "status": 200,
+  "clock": "2026-01-01T01:30:00Z",
+  "receivedAt": "2026-01-01T01:28:29Z",
+  "snapshot": {
+    "version": "hos.page/v1",
+    "serviceId": "digest-shadow",
+    "title": "今日研究简报",
+    "runId": "r-stale",
+    "sequence": 7,
+    "state": "working",
+    "summary": "正在核对第二条消息的来源。",
+    "stages": [
+      {
+        "label": "核对来源",
+        "status": "active"
+      }
+    ]
+  }
+}

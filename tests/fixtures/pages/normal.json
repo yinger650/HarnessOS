@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "clock": "2026-01-01T01:30:00Z",
+  "receivedAt": "2026-01-01T01:30:00Z",
+  "snapshot": {
+    "version": "hos.page/v1",
+    "serviceId": "digest-shadow",
+    "runId": "r-7",
+    "sequence": 4,
+    "state": "succeeded",
+    "title": "今日研究简报",
+    "summary": "整理了 3 条本地新闻，合并了 1 条重复记录。",
+    "stages": [
+      {
+        "label": "读取本地输入",
+        "status": "done"
+      },
+      {
+        "label": "按来源去重",
+        "status": "done"
+      },
+      {
+        "label": "保存摘要",
+        "status": "done"
+      }
+    ],
+    "metrics": [
+      {
+        "label": "输入",
+        "value": "3 条"
+      },
+      {
+        "label": "新增",
+        "value": "2 条"
+      }
+    ],
+    "report": {
+      "id": "digest-2026-01-01-v1",
+      "label": "查看简报",
+      "text": "示例 A · 端侧部署进展。\n示例 B · 任务调度更新。"
+    }
+  }
+}
