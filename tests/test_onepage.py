@@ -31,3 +31,7 @@ class NativePageTest(unittest.TestCase):
 
     def test_public_projection_and_concurrency(self):
         self.check_go_tests("TestProjection", "TestConcurrentRefresh")
+
+    def test_resume_bound_snapshot(self):
+        self.check_go_tests("TestResumeKeepsDeadline", "TestResumeRejectsReplay",
+                            "TestResumeMatchesBothIDs", "TestResumeCorruptReceipt", "TestResumeHistory")
