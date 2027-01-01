@@ -13,7 +13,7 @@ func readProcesses() ([]process, error) {
 	// BSD ps exposes CPU time in hundredths, RSS in KiB and a full start time.
 	// Use cumulative time, not the kernel's smoothed %cpu.
 	cmd := exec.CommandContext(ctx, "/bin/ps", "-A", "-ww", "-o", "pid=", "-o", "ppid=", "-o", "pgid=",
-		"-o", "lstart=", "-o", "time=", "-o", "rss=")
+		"-o", "state=", "-o", "lstart=", "-o", "time=", "-o", "rss=")
 	cmd.Env = []string{"LC_ALL=C", "TZ=UTC"}
 	raw, err := cmd.Output()
 	if err != nil {
@@ -25,7 +25,7 @@ func readProcesses() ([]process, error) {
 		if p.pid <= 0 {
 			continue
 		}
-		p.unavailable = err != nil
+		p.unavailable = p.unavailable || err != nil
 		rows = append(rows, p)
 	}
 	return rows, nil
