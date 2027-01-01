@@ -1,0 +1,7 @@
+- kind: fix
+  behavior: T14 进程已退出但未回收时不再计入有效 CPU 和 RSS，保留其余活动成员并标记部分结果
+  sources: [internal/metrics/process_linux.go, internal/metrics/process_darwin.go, internal/metrics/ps.go]
+  tests:
+    - tests/test_observability.py::test_exited_group_is_unavailable
+  lesson: KB-metrics-exit
+  review: Linux 用独立进程组重现 Z 状态仍被报为有效读数。修复后连续三次核对存活、退出未回收和回收后状态均通过。Darwin 的状态首字母与组合标记已回放，原生 ps 输出仍由 macOS CI 验证。

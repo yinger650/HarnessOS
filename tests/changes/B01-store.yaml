@@ -1,0 +1,16 @@
+- kind: feature
+  behavior: SQLite 单写者锁、每服务单实例和按用户持久化的请求去重
+  sources: [internal/store/store.go, internal/store/records.go, go.mod, go.sum]
+  tests: [tests/test_store.py::test_sqlite_transaction_and_recovery]
+  review: 并发重放只提交一次，换载荷或动作冲突，跨用户不能读取操作结果。仅在提交后允许调用运行器。
+- kind: feature
+  behavior: 迁移前在线备份，完整性检查后只恢复至新目录，拒绝覆盖现场
+  sources: [internal/store/store.go, internal/store/records.go]
+  tests: [tests/test_store.py::test_sqlite_transaction_and_recovery]
+  review: 中断迁移后核对原记录、游标与任务键，损坏备份和链接数据库均拒绝。模拟提交失败未产生事件或后续副作用。
+- kind: fix
+  behavior: 恢复不接受带有活动日志的数据库或超前版本，创建目录时拒绝链接祖先
+  sources: [internal/store/store.go]
+  tests: [tests/test_store.py::test_sqlite_transaction_and_recovery]
+  lesson: KB-store-recovery
+  review: 三个负例均已独立重放，并保留事务中止后重启幂等性验证。

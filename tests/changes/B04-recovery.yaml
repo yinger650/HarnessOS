@@ -1,0 +1,23 @@
+- kind: fix
+  behavior: T20 进程组归属不明时优先隔离，停止失败后不在关闭期间无限等待，已确认消失但无退出码时独立审计
+  sources: [internal/control/manager.go]
+  tests: [tests/test_control.py::test_exit_and_failed_shutdown]
+  lesson: KB-control-ownership
+  review: Linux 替身通过停止、重启、退出码未知和关闭失败反例。保留活动身份，不允许迟到的 Wait 改写数据库。阻塞的底层 Wait 仍要等真实进程退出才返回。
+- kind: fix
+  behavior: T21 定时运行在占用业务键后不得被覆盖，重启后未决任务进入人工核账
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_scheduler_reservation]
+  lesson: KB-control-reservation
+  review: Linux 模拟调度事务与启动之间的中断，四条操作路径均返回冲突，重启不再静默遗漏也不重投。
+- kind: fix
+  behavior: T18 按活动版本保护健康和端口，等待上游恢复后再启动下游，允许用户取消等待
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_readiness_during_recovery]
+  lesson: KB-control-readiness
+  review: Linux 覆盖慢上游、运行时暂存新清单、操作待完成和手动停止。依赖等待由控制器 Tick 驱动，不消耗进程重启次数。
+- kind: feature
+  behavior: 已确认结束的运行保留最后一个运行 ID，新建、再次启动与启动失败不沿用旧页
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_last_run_identity]
+  review: Linux 假运行器与临时 SQLite 验证上次运行身份的保存和清空。页面缓存和跨用户可见性仍由 API 与页面测试覆盖。

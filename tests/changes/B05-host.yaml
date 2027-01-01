@@ -1,0 +1,56 @@
+- kind: feature
+  behavior: 同一服务从 CLI 经过 Unix 连接写入 SQLite，再经运行器获取进程组 CPU、RSS、受管数据目录、脱敏日志与原生状态
+  sources: [cmd/hos/main.go, cmd/hosd/main.go, internal/client/client.go, internal/api/server.go, internal/host/host.go, internal/host/monitor.go, internal/host/pages.go]
+  tests:
+    - tests/test_contracts.py::test_command_skeleton_and_no_implicit_start
+    - tests/test_host.py::test_real_worker_lifecycle
+    - tests/test_host.py::test_managed_readonly_and_guards
+    - tests/test_host.py::test_recovery_and_private_home
+  review: Linux 临时目录测试覆盖注册不自行启动、单写者锁、重启、停止意图和拒绝外部适配器控制。只接收可信应用，目录权限不能隔离同一用户的任意代码。
+- kind: feature
+  behavior: 浏览器同源会话、带版本的幂等写入、操作查询和可恢复的事件流
+  sources: [cmd/hosd/main.go, internal/api/server.go, internal/api/events.go]
+  tests:
+    - tests/test_host.py::test_sessions_optimistic_writes_and_events
+    - tests/test_host.py::test_live_catalog
+  review: 回环 HTTP 真实交换一次性短码，检查版本冲突、过期游标、断点续传、错误 CSRF、ETag、重复请求。网页端无法领取新的短码。
+- kind: feature
+  behavior: 构建时将本地静态目录嵌入 hosd，启动临时宿主，离线演示任务使用一次性目录
+  sources: [Makefile, .github/workflows/quality.yml, web/assets.go, tools/try-m1.sh]
+  tests:
+    - tests/test_host.py::test_live_catalog
+    - tests/test_host.py::test_smoke_entry
+    - tests/test_host.py::test_real_worker_lifecycle
+  review: 构建产物在未装开发依赖的运行目录可用。真实 Chromium 操作与脚本均使用临时测试目录。macOS 执行无浏览器的实际子进程链路，用户设备上的图形交互仍需另验。
+- kind: fix
+  behavior: 任务退出后只使用最近一次确认结束的简报，出错时展示异常，运行中更新声明不改变活动端口
+  sources: [internal/host/host.go, internal/host/monitor.go, internal/host/pages.go]
+  tests:
+    - tests/test_host.py::test_bad_job_final
+    - tests/test_host.py::test_terminal_frame_and_live_revision
+    - tests/test_host.py::test_job_history_replay_and_isolation
+    - tests/test_host.py::test_projection_commit_and_expiry
+  lesson: KB-host-projection
+  review: 复现退出后错误被等待状态掩盖、更新未重启却显示新端口、事务拒写后相同帧不重试，回归检查最新运行身份、活动版本及事件唯一性。
+- kind: fix
+  behavior: 保留短超时的退出码和操作所针对的实例，显示完整分页，删除重放不依赖已被删除的行
+  sources: [cmd/hos/main.go, internal/client/client.go]
+  tests:
+    - tests/test_host.py::test_action_timeout_and_retry
+    - tests/test_host.py::test_list_pagination
+    - tests/test_host.py::test_real_worker_lifecycle
+  lesson: KB-cli-retry
+  review: 1ns 超时原返回不可用，现返回 6。显式指定旧运行 ID 时拒绝停止替换实例。按同一 revision 和请求键删除两次可安全重放。
+- kind: feature
+  behavior: CLI 发送请求之前校验 Unix 连接另一端的 UID，恢复前校验运行标识与修订号
+  sources: [internal/session/local.go, internal/client/client.go, internal/host/host.go]
+  tests:
+    - tests/test_session.py::test_unix_socket_identity
+    - tests/test_host.py::test_recovery_and_private_home
+  review: 同一内核凭证读取函数用于客户端和服务端。真实 Unix 连接验证正确与不匹配 UID，非 Unix 通道拒绝。应用按同一用户授权。
+- kind: feature
+  behavior: 强制终止与原样重启测试宿主后，接管原 PID 和 runId 并继续读取日志与概括页
+  sources: [internal/host/host.go, internal/host/monitor.go, Makefile]
+  tests:
+    - tests/test_host.py::test_adopt_after_crash
+  review: Linux 上原来第二次写日志时进程消失，独立读端使原实例存活，宿主恢复后可通过控制器安全停止。此测试仅发送信号给它自己创建的隔离宿主，组件修复记录为 KB-logpipe-supervisor。

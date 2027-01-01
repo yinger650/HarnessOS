@@ -1,0 +1,7 @@
+- kind: fix
+  lesson: KB-page-resume
+  behavior: T47 恢复已接管实例的最后有效页面、接收时间和序号，未改变的文件不能刷新心跳或回退进度
+  sources: [internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_resume_bound_snapshot
+  review: Linux 用旧版只恢复 revision 的调用方式复现四项失败。Resume 复测匹配服务和 run 的快照保持原时刻，过期仍陈旧，低序和同序篡改未覆盖，损坏时间未复活旧帧，跨实例无正文。接管方需传入完整持久化投影。

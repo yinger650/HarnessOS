@@ -1,0 +1,19 @@
+- kind: feature
+  behavior: B05 演示程序从自身实际可执行路径生成 demo-brief 的 JSON 工作进程清单，拒绝其他参数
+  sources: [cmd/hos-demo/main.go]
+  tests:
+    - tests/test_demo.py::test_demo_manifest_and_progress
+  review: Linux 实际构建到含中文和空格的目录，通过链接调用 --manifest，使用 contracts.ParseManifest 验证了已解析的绝对路径、工作目录和 AI 页面声明。生成清单不启动工作进程。
+- kind: feature
+  behavior: B05 离线合并六条模拟资料，立即发布首帧并每三秒更新阶段、进度和日志，支持 SIGTERM 停止
+  sources: [cmd/hos-demo/main.go, cmd/hos-demo/page.go]
+  tests:
+    - tests/test_demo.py::test_demo_manifest_and_progress
+  review: Linux 真实进程的前三帧经 onepage.Reader 读取，第三帧包含四条活动和纯文本报告，后续心跳保持报告。进度日志不含路径和运行标识。SIGTERM 退出 0。没有读取用户资料或连接模型。
+- kind: feature
+  behavior: B05 演示写端只在本次运行的私有目录发布，拒绝错服务、非法路径、共享目录、已有文件及运行中被换掉的页面
+  sources: [cmd/hos-demo/main.go, cmd/hos-demo/page.go]
+  tests:
+    - tests/test_demo.py::test_demo_isolated_output
+    - tests/test_demo.py::test_demo_manifest_and_progress
+  review: 临时目录反例均未改写已有样本，正常发布后只留一份 0600 页面，连续帧文件身份不同。要求宿主分配新的空目标路径和 0700 目录，同一 UID 下仍只接受可信代码。Darwin 实机行为另验。
