@@ -92,3 +92,36 @@ func TestNonSocketDenied(t *testing.T) {
 		}
 	}
 }
+
+func TestServerPeer(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "hos-server-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(dir)
+	path := filepath.Join(dir, "test.sock")
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	peer, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	if !VerifyPeer(conn, os.Getuid()) || VerifyPeer(conn, os.Getuid()+1) {
+		t.Fatal("peer identity mismatch")
+	}
+	a, b := net.Pipe()
+	defer a.Close()
+	defer b.Close()
+	if VerifyPeer(a, os.Getuid()) {
+		t.Fatal("missing peer accepted")
+	}
+}

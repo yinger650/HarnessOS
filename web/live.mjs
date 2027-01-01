@@ -99,6 +99,15 @@ async function live() {
       await writeFile(join(evidence, name), await page.screenshot({ fullPage: true }), { flag: 'wx' })
     }
     await capture('catalog-1440.png')
+    stage = 'report heartbeat'
+    const caption = page.locator('small.caption').filter({ hasText: '快照' })
+    const previous = await caption.textContent()
+    await button('查看简报').click()
+    await expect(dialog).toBeVisible()
+    await expect(caption).not.toHaveText(previous, { timeout: 16000 })
+    await expect(dialog.getByRole('button', { name: '标记已读' })).toBeVisible()
+    await capture('report-1440.png')
+    await button('关闭').click()
     await page.setViewportSize({ width: 390, height: 844 })
     await title.waitFor()
     await capture('catalog-390.png')

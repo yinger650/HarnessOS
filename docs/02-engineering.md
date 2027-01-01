@@ -33,28 +33,15 @@ dist/hos validate examples/worker.yaml
 
 `make integration` 验证 OpenAPI、清单、两个命令和生成代码，`make web-test` 只做 TypeScript 编译与协议往返。生成到 contracts/types.gen.go、contracts/types.gen.ts 和 tests/examples.gen.ts，禁止手改。协议源文件有改动时执行 make generate 并提交差异。CI 核对干净检出、静态检查、实际用例、macOS 原生构建与 CLI 冒烟。make mac-test 仅适用于 Darwin 构建机，不能代替 T03。make package 产生当前架构的本地开发包，不签名或上传。
 
-`hos validate FILE` 输出脱敏 JSON，成功退出 0，无效输入退出 2。只验证单文件大小、语法、清单 Schema 和自依赖。不会启动服务、打开网络、解析秘密或修改状态。路径只做词法检查，可信可执行文件、权限、实际依赖、适配器与端口由注册阶段复核。hosd 目前只支持 --version。B05 合并后接手 cmd/hos 和 cmd/hosd 中的运行入口，不得绕过控制面直接操作进程。A01 继续维护契约、生成器和构建目标。
+`hos validate FILE` 输出脱敏 JSON，成功退出 0，无效输入退出 2。只验证单文件大小、语法、清单 Schema 和自依赖。不会启动服务、打开网络、解析秘密或修改状态。路径只做词法检查，可信可执行文件、权限、实际依赖、适配器与端口由注册阶段复核。hosd --foreground 启用本机控制面。命令行和前端均不得绕过控制面直接操作进程。A01 继续维护契约、生成器和构建目标。
 
-## 后续里程碑的完整目标
+## M1 本地运行
 
-1. 安装 Git、固定版本 Go 和 Node LTS、Xcode Command Line Tools，确认 go env GOARCH 与目标架构。A01 创建目标 make bootstrap（锁文件安装）、generate（从契约生成）、check（格式、静态检查及单测）、integration、web-test、build、smoke、mac-test、package。CI 每次从空缓存可重建。
-2. make build 先跑前端类型检查与生产构建再嵌入，生成 dist/hos 和 dist/hosd。开发热更新走同源代理，禁止通配 CORS。开发数据不得与登录实例共用。
-3. 实现后用下列流程冒烟，make smoke 负责模板路径替换、随机端口、等待就绪和按实例回收。本例仅展示命令顺序。
+`make build` 构建前端资源并嵌入 hosd，生成 dist/hos、dist/hosd、dist/hos-demo。使用 `bash tools/try-m1.sh` 试用，或运行 `make smoke` 在新私有目录中验证演示进程启动、快照与停止。进入[试用手册](11-m1.md)查看两终端操作和已知限制。
 
-~~~sh
-export HOS_HOME="$(mktemp -d)"
-make bootstrap && make generate && make check && make build
-make smoke
-# 手动联调时由一个终端运行 dist/hosd --foreground
-# 另一个终端使用同一个 HOS_HOME，以下文件由 smoke 的 prepare 模式生成
-make smoke PREPARE_ONLY=1
-dist/hos validate "$HOS_HOME/fixture.yaml"
-dist/hos apply -f "$HOS_HOME/fixture.yaml"
-dist/hos start fixture-worker
-dist/hos inspect fixture-worker --json
-dist/hos logs fixture-worker --tail 50
-dist/hos stop fixture-worker
-~~~
+`make check BASE=origin/hos/M0-integration` 核验 M1 分支的增量门禁。集成至 main 时以相应 PR 的真实基线再跑一轮。在本地安装 Chromium 或 Chrome，必要时设置 CHROME_BIN 指向该可执行文件。完整检查包含真实浏览器、Unix 套接字和回环端口。离线契约校验与真实宿主运行分开。
+
+以下是工程目标。已实现范围和真机验收状态见试用手册。
 
 ## 持久化和恢复顺序
 

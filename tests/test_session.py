@@ -27,6 +27,7 @@ class SessionTest(unittest.TestCase):
 
     def test_unix_socket_identity(self):
         self.assertIn('TestSocketPeer', self.passed)
+        self.assertIn('TestServerPeer', self.passed)
         self.assertIn('TestNonSocketDenied', self.passed)
 
     def test_fragment_exchange_and_replay(self):

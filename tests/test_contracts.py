@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -71,8 +72,12 @@ class ContractsTest(unittest.TestCase):
                 command('go', 'build', '-buildvcs=false', '-o', binary, './cmd/' + name)
                 self.assertIn('0.1.0-dev', command(binary, '--version'))
                 with self.assertRaises(subprocess.CalledProcessError) as err:
-                    command(binary, 'start', 'anything')
-                self.assertEqual(err.exception.returncode, 2)
+                    command(binary, 'start', 'anything', env=dict(os.environ, HOS_HOME=str(Path(tmp).resolve())))
+                self.assertEqual(err.exception.returncode, 5 if name == 'hos' else 2)
+                if name == 'hos':
+                    self.assertIn('hosd unavailable', err.exception.stderr)
+                self.assertFalse((Path(tmp)/'hos.sock').exists())
+                self.assertFalse((Path(tmp)/'hos.sqlite').exists())
             hos = str(Path(tmp) / 'hos')
             self.assertTrue(json.loads(command(hos, 'validate', 'examples/worker.yaml'))['valid'])
             invalid = Path(tmp) / 'bad.yaml'
