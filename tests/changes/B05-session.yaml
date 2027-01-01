@@ -1,0 +1,19 @@
+- kind: feature
+  behavior: T23 Unix 控制连接从内核获取对端 UID，缺少凭据或 UID 不同即拒绝，两个通道使用同一用户身份
+  sources: [internal/session/gate.go, internal/session/local.go, internal/session/peer_linux.go, internal/session/peer_darwin.go, go.mod, go.sum]
+  tests:
+    - tests/test_session.py::test_unix_socket_identity
+    - tests/test_session.py::test_fragment_exchange_and_replay
+  review: Linux 使用临时 Unix 监听器和真实连接，分别配置当前 UID 和不匹配的期望 UID。伪造身份头、非 Unix 连接和无连接信息均被拒绝。跨 UID 反例未切换主机账户。macOS 对端凭据需原生 CI 重跑。
+- kind: feature
+  behavior: T23 只接受同源浏览器用短码交换会话，短码 60 秒一次有效，会话使用 HttpOnly 和 SameSite Strict Cookie
+  sources: [internal/session/gate.go, internal/session/web.go]
+  tests:
+    - tests/test_session.py::test_fragment_exchange_and_replay
+  review: Linux 在随机回环端口真实交换并重用 Cookie。24 个并发请求只有一个成功，过期、重启、格式错误和查询串交换均失败。会话仅驻内存，八小时过期。短码 URL 只可通过已认证本地命令发放，浏览器清除 fragment 由 UI 集成验证。
+- kind: feature
+  behavior: T23 检查 Host、Origin 和写入 CSRF，拒绝未登录日志和 SSE，限制长连接到会话截止时间
+  sources: [internal/session/gate.go, internal/session/web.go]
+  tests:
+    - tests/test_session.py::test_browser_origin_cookie_and_csrf
+  review: Linux 验证无 Origin 的同源读取、异端口和跨站拒绝、缺失及重复头、错误 Cookie、其他会话的 CSRF 和事件流截止时间。认证信息不传给业务处理器，事件流处理器需监听请求上下文。
