@@ -1,0 +1,51 @@
+﻿id,status,commit,machine,timeUTC,actual,evidence,tester
+T01,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,三份服务清单与业务快照跨语言往返，生成产物无差异,M0-01.md PR#26,Swarm A01
+T02,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,重复键、父目录、未知版本和格式边界均拒绝，printf 保留参数字面值,M0-01.md PR#26,Swarm A01
+T03,BLOCKED,88c0cd9,Linux x86_64,2026-12-26T10:41Z,无获授权的目标 Mac mini 测试账户、登录会话与测试端口,M0-01.md PR#25,Swarm A02
+T04,BLOCKED,fbdae9b,Linux x86_64,2026-12-26T10:41Z,无授权现场触发清单、单写者和回退证据，虚构输入不计入验收,M0-01.md PR#23,Swarm A03
+T05,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,固定时钟回放输出一致，同键并发对照无重复写入,M0-01.md PR#24,Swarm A04
+T06,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,Linux 下故障进程退出与清理通过，Darwin 运行器另验,M0-01.md PR#24,Swarm A04
+T07,PASS,60e47e5,Linux x86_64,2027-01-01T13:16Z,相同用户和键只提交一次，异载荷冲突；跨用户结果隔离,M1-01.md PR#28,Swarm B01
+T08,PASS,60e47e5,Linux x86_64,2027-01-01T13:16Z,事务回滚后备份恢复成功，拒绝活动日志、超前版本和软链接祖先,M1-01.md PR#28,Swarm B01
+T09,PASS,60e47e5,Linux x86_64,2027-01-01T13:16Z,提交期注入失败后无服务、操作或事件副作用,M1-01.md PR#28,Swarm B01
+T10,PASS,849d69b,macOS arm64 GitHub Actions,2027-01-01T13:16Z,三层进程组按宽限期退出，同机独立进程未受影响,M1-01.md PR#29,Swarm B02
+T11,PASS,849d69b,macOS arm64 GitHub Actions,2027-01-01T13:16Z,旧身份及启动时间不符不发信号，身份不明时隔离,M1-01.md PR#29,Swarm B02
+T12,PASS,849d69b,macOS arm64 GitHub Actions,2027-01-01T13:16Z,握手提交失败或父进程提前退出时不执行目标,M1-01.md PR#29,Swarm B02
+T13,PASS,849d69b,macOS arm64 GitHub Actions,2027-01-01T13:16Z,路径含空格和中文，参数原样交付，环境变量有白名单,M1-01.md PR#29,Swarm B02
+T14,PASS,50aa424,macOS arm64 GitHub Actions,2027-01-01T13:16Z,空闲父子进程 30 个十秒窗口，ps 对照 CPU 绝对误差中位数 0.000 个百分点，RSS 相对误差中位数 0.00%,M1-01.md PR#31,Swarm B03
+T15,PASS,50aa424,Linux x86_64,2027-01-01T13:16Z,长行、分块、脱敏、轮转、尾部和堵塞测试均通过,M1-01.md PR#31,Swarm B03
+T16,PASS,50aa424,Linux x86_64,2027-01-01T13:16Z,临时告警跨重启可恢复，过期仅一次事件，不停止服务,M1-01.md PR#31,Swarm B03
+T17,PASS,50aa424,macOS arm64 GitHub Actions,2027-01-01T13:16Z,跳过目录链接和越界路径，访问受限时标记 partial,M1-01.md PR#31,Swarm B03
+T18,PASS,5463f33,Linux x86_64,2027-01-01T13:16Z,环、依赖未就绪、活动端口冲突与停止保护均有负例,M1-01.md PR#30,Swarm B04
+T19,PASS,5463f33,Linux x86_64,2027-01-01T13:16Z,有限抖动退避及十分钟五次上限跨重启保持,M1-01.md PR#30,Swarm B04
+T20,PASS,5463f33,Linux x86_64,2027-01-01T13:16Z,停止后重启保持停止，身份不明不再启动，关闭不会永久等待,M1-01.md PR#30,Swarm B04
+T21,PASS,5463f33,Linux x86_64,2027-01-01T13:16Z,定时任务按 UTC 去重，预留后的中断标记待核对，不重新投递,M1-01.md PR#30,Swarm B04
+T22,PASS,5463f33,Linux x86_64,2027-01-01T13:16Z,连续超时降级，恢复后健康，不触发级联重启,M1-01.md PR#30,Swarm B04
+T23,PASS,70e2525,Linux x86_64,2027-01-01T13:16Z,真实回环和 Unix 身份验证，短码重放、Host、CSRF、Origin、UID 负例均拒绝,M1-01.md PR#32 / PR#34,Swarm B05
+T24,PASS,70e2525,Linux x86_64,2027-01-01T13:16Z,版本不符返回 412，异载荷返回 409，异步操作可查，超时退出码 6,M1-01.md PR#32 / PR#34,Swarm B05
+T25,PASS,70e2525,Linux x86_64,2027-01-01T13:16Z,从上一条事件继续，过期或超前游标触发 reset,M1-01.md PR#32 / PR#34,Swarm B05
+T26,PASS,4496e76,Linux x86_64 / Chromium,2027-01-01T13:16Z,390 和 1440 宽度覆盖导入到启停、日志和键盘焦点,M1-01.md PR#33,Swarm B06
+T27,PASS,4496e76,Linux x86_64 / Chromium,2027-01-01T13:16Z,脚本仅以文本显示，离线禁写，权限失效撤下正文,M1-01.md PR#33,Swarm B06
+T28,NOT RUN,,,,,,
+T29,NOT RUN,,,,,,
+T30,NOT RUN,,,,,,
+T31,NOT RUN,,,,,,
+T32,NOT RUN,,,,,,
+T33,NOT RUN,,,,,,
+T34,NOT RUN,,,,,,
+T35,NOT RUN,,,,,,
+T36,NOT RUN,,,,,,
+T37,NOT RUN,,,,,,
+T38,NOT RUN,,,,,,
+T39,NOT RUN,,,,,,
+T40,NOT RUN,,,,,,
+T41,NOT RUN,,,,,,
+T42,NOT RUN,,,,,,
+T43,NOT RUN,,,,,,
+T44,NOT RUN,,,,,,
+T45,PASS,873fe58,Linux x86_64 / macOS arm64 (Go),2026-12-26T10:41Z,缺页 AI 被拒，旧普通清单仍通过注册前契约校验,M0-01.md PR#26,Swarm A01
+T46,PASS,a4cf828,Linux x86_64,2026-12-26T10:41Z,六种页面可重复读取，403 无业务正文，陈旧与长文有边界样本,M0-01.md PR#24,Swarm A04
+T47,PASS,70e2525,Linux x86_64,2027-01-01T13:16Z,拒绝越界和错误身份，过期、错误终帧、重启和事务回滚均有用例,M1-01.md PR#32 / PR#34,Swarm B05
+T48,PASS,4496e76,Linux x86_64 / Chromium,2027-01-01T13:16Z,任务切换不串页，心跳不打断阅读，报告只读且手机页面无横向溢出,M1-01.md PR#33,Swarm B06
+T49,NOT RUN,,,,,,
+T50,NOT RUN,,,,,,
