@@ -46,3 +46,11 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("T48 delayed, stale and wrong-run responses", self.passed)
         self.assertIn("T48 history and long titles", self.passed)
         self.assertIn("T48 malformed, private and missing snapshots", self.passed)
+
+    def test_report_revision_updates(self):
+        self.assertIn("T48 heartbeat preserves the reader", self.passed)
+        self.assertIn("T48 superseded requests within one run", self.passed)
+
+    def test_retired_job_identity(self):
+        self.assertIn("T48 last job frame is bound and read only", self.passed)
+        self.assertIn("T48 unbound job frames are unavailable", self.passed)

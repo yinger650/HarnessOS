@@ -1,0 +1,12 @@
+- kind: fix
+  behavior: 同一实例同一产物的心跳保留简报和键盘焦点，换版取消旧请求，替换产物或实例时移除旧正文
+  sources: [web/src/page.tsx, web/src/sync.ts]
+  tests: [tests/test_catalog.py::test_report_revision_updates]
+  lesson: KB-catalog-reader
+  review: 旧版按页面版本卸载整个概括页。隔离浏览器复核了正常心跳、过期只读、换产物、换实例、同实例迟到响应和新 ETag。
+- kind: fix
+  behavior: 已退出任务仅在宿主最近实例与错误快照相符时展示最后可信内容，无终帧时提示检查日志
+  sources: [web/src/api.ts, web/src/page.tsx, web/src/sync.ts]
+  tests: [tests/test_catalog.py::test_retired_job_identity]
+  lesson: KB-catalog-terminal
+  review: 已重放匹配、缺失及错误实例，确认错误帧仅供查阅，运行中任务与常驻服务无权借用该字段。旧版历史任务仍可读取。

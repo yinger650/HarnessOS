@@ -306,3 +306,100 @@ test('T48 history and long titles', async ({ page, host }, info) => {
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toContainText('私有正文')
 })
+
+test('T48 heartbeat preserves the reader', async ({ page, host }) => {
+  await page.clock.install()
+  const initial = native('digest')
+  host.add(initial)
+  await host.start()
+  await key(page, '查看简报')
+  const reader = page.getByRole('dialog').locator('pre')
+  await reader.focus()
+  const beat = native('digest', 2)
+  beat.detail.snapshot!.report = initial.detail.snapshot!.report
+  host.add(beat)
+  await page.clock.fastForward(2300)
+  await expect(page.getByText(/快照 2$/)).toBeVisible()
+  await expect(reader).toBeFocused()
+  await expect(reader).toContainText('digest 私有正文 1')
+  const stale = native('digest', 3)
+  stale.detail.snapshot!.report = initial.detail.snapshot!.report
+  stale.service.page!.freshness = stale.detail.freshness = 'stale'
+  host.add(stale)
+  await page.clock.fastForward(2300)
+  await expect(page.getByText(/快照 3$/)).toBeVisible()
+  await expect(reader).toBeFocused()
+  await expect(button(page, '标记已读')).toBeDisabled()
+  const changed = native('digest', 4)
+  host.add(changed)
+  await page.clock.fastForward(2300)
+  await expect(page.getByText(/快照 4$/)).toBeVisible()
+  await expect(reader).toHaveCount(0)
+  await key(page, '查看简报')
+  await expect(reader).toContainText('digest 私有正文 4')
+  host.add(native('digest', 5, 'run-2'))
+  await page.clock.fastForward(2300)
+  await expect(page.getByText(/快照 5$/)).toBeVisible()
+  await expect(reader).toHaveCount(0)
+})
+
+test('T48 superseded requests within one run', async ({ page, host }) => {
+  host.add(native('digest'))
+  await host.start()
+  await expect(button(page, '查看简报')).toBeVisible()
+  let resume!: () => void
+  host.pausePage = () => new Promise(done => { resume = done })
+  host.add(native('digest', 2))
+  await key(page, '刷新目录')
+  await expect.poll(() => typeof resume).toBe('function')
+  host.pausePage = undefined
+  host.add(native('digest', 3))
+  await key(page, '刷新目录')
+  await expect(page.getByText(/快照 3$/)).toBeVisible()
+  resume()
+  await key(page, '刷新目录')
+  await expect.poll(() => host.calls('/services/digest/one-page').at(-1)?.headers()['if-none-match']).toBe('"digest-3"')
+  await key(page, '查看简报')
+  await expect(page.getByRole('dialog')).toContainText('digest 私有正文 3')
+})
+
+function finishedJob(revision: number) {
+  const job = native('digest', revision)
+  Object.assign(job.service, {
+    runId: undefined, lastRunId: 'run-1', kind: 'job', desired: 'disabled', observed: 'failed',
+    pid: undefined, capabilities: ['run'],
+  })
+  job.service.page!.freshness = job.detail.freshness = 'error'
+  return job
+}
+
+test('T48 last job frame is bound and read only', async ({ page, host }) => {
+  const job = finishedJob(1)
+  host.add(job)
+  await host.start()
+  await expect(page.getByText(/上次有效快照/)).toBeVisible()
+  await key(page, '查看简报')
+  await expect(page.getByRole('dialog')).toContainText('digest 私有正文 1')
+  await expect(button(page, '标记已读')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  const empty = finishedJob(2)
+  empty.service.observed = 'succeeded'
+  empty.detail.snapshot = null
+  host.add(empty)
+  await key(page, '刷新目录')
+  await expect(page.getByText(/缺少有效终帧/)).toBeVisible()
+  await expect(button(page, '查看简报')).toHaveCount(0)
+  await expect(button(page, '查看服务日志')).toBeEnabled()
+})
+
+test('T48 unbound job frames are unavailable', async ({ page, host }) => {
+  const attempts = [{ lastRunId: undefined }, { lastRunId: 'run-2' }, { observed: 'running' }, { kind: 'worker' }]
+  for (const [index, fields] of attempts.entries()) {
+    const job = finishedJob(index + 1)
+    Object.assign(job.service, fields)
+    host.add(job)
+    await host.start()
+    await expect(page.getByText(/快照不匹配/)).toBeVisible()
+    await expect(button(page, '查看简报')).toHaveCount(0)
+  }
+})

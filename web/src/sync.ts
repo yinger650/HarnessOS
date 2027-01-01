@@ -55,6 +55,18 @@ function renderable(snapshot: Snapshot) {
     && (report === undefined || (text(report?.id) && text(report.label) && text(report.text)))
 }
 
+export function finishedJob(service: Service) {
+  return service.runId === undefined && service.kind === 'job' &&
+    (service.observed === 'failed' || service.observed === 'succeeded')
+}
+
+function matchesRun(service: Service, frame: Snapshot, freshness: Page['freshness']) {
+  if (service.runId !== undefined) return frame.runId === service.runId
+  // The original history contract does not require lastRunId. An error frame always does.
+  if (freshness === 'history') return service.lastRunId === undefined || frame.runId === service.lastRunId
+  return freshness === 'error' && finishedJob(service) && frame.runId === service.lastRunId
+}
+
 function verify(data: Page, service: Service) {
   const { page } = service
   if (!data || !page || data.source !== 'native' || data.revision !== page.revision ||
@@ -62,8 +74,7 @@ function verify(data: Page, service: Service) {
   const frame = data.snapshot
   if (frame === null) return
   if (!frame || !renderable(frame)) return '快照格式异常，无法显示内容。'
-  if (frame.serviceId !== service.id || (service.runId !== undefined && frame.runId !== service.runId) ||
-    (!service.runId && data.freshness !== 'history') ||
+  if (frame.serviceId !== service.id || !matchesRun(service, frame, data.freshness) ||
     (page.title !== undefined && page.title !== frame.title) || (page.state !== undefined && page.state !== frame.state)) {
     return '快照不匹配，请等待目录同步。'
   }
@@ -71,12 +82,16 @@ function verify(data: Page, service: Service) {
 
 type PageResult = { data?: Page, error?: string }
 
-// Only mounted for the selected native page. The owner keys the component by service, run and page revision.
+// A heartbeat invalidates the request and ETag, not the reader of an unchanged report.
 export function useOnePage(client: Client, service: Service, online: boolean) {
   const [result, update] = useState<PageResult>({})
   const request = useRef<AbortController | null>(null)
   const etag = useRef<string | undefined>(undefined)
-  useEffect(() => () => { request.current?.abort() }, [])
+  useEffect(() => () => {
+    request.current?.abort()
+    request.current = null
+    etag.current = undefined
+  }, [service.page?.revision, service.page?.freshness])
   useEffect(() => {
     if (!online || request.current) return
     const controller = new AbortController()
@@ -100,7 +115,9 @@ export function useOnePage(client: Client, service: Service, online: boolean) {
       const denied = error instanceof Rejection && [401, 403, 404].includes(error.status)
       if (denied) etag.current = undefined
       update(previous => ({ data: denied ? undefined : previous.data, error: describe(error) }))
-    }).finally(() => { request.current = null })
+    }).finally(() => {
+      if (request.current === controller) request.current = null
+    })
   }, [client, service, online])
   return result
 }

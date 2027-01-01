@@ -3,7 +3,7 @@ import { ArrowRight, Check, Circle, CircleAlert, CircleCheck, Clock, FileText, S
 import type { Snapshot, SnapshotReport } from '../../contracts/types.gen'
 import type { Client, Service } from './api'
 import { clock, Drawer, Fields, health, kind, Mark, source, Status } from './ui'
-import { remember, stored, useOnePage } from './sync'
+import { finishedJob, remember, stored, useOnePage } from './sync'
 
 type Selected = { service: Service, details: () => void, logs: () => void, online: boolean }
 
@@ -56,16 +56,18 @@ export function Native({ service, client, online, scope, logs }: Selected & { cl
   const { data, error } = useOnePage(client, service, online)
   const snapshot = data?.snapshot
   const meta = service.page!
-  const stale = !online || error || meta.freshness === 'error' || meta.freshness === 'stale'
-  const reason = !online ? '连接已断开' : error || freshness[meta.freshness]
-  const time = meta.receivedAt && clock(meta.receivedAt)
+  const displayed = data ?? meta
+  const stale = !online || error || [meta, displayed].some(item => item.freshness === 'error' || item.freshness === 'stale')
+  const reason = !online ? '连接已断开' : error || freshness[displayed.freshness]
+  const time = displayed.receivedAt && clock(displayed.receivedAt)
   const preference = scope ? JSON.stringify(['hos.read', scope, service.id]) : undefined
   if (!snapshot) {
     const message = error || (!online ? '连接已断开' : !data ? '正在读取概括页…'
-      : meta.freshness === 'waiting' ? '等待首帧' : '暂时没有可用快照')
+      : data.freshness === 'error' && finishedJob(service) ? '页面异常，缺少有效终帧'
+      : data.freshness === 'waiting' ? '等待首帧' : '暂时没有可用快照')
     return <section className="quiet">
       <FileText /><h3>{message}</h3>
-      <p>{service.lastError || '应用提交有效快照后，概括页会自动更新。'}</p>
+      <p>{service.lastError || (finishedJob(service) ? '任务已退出，请查看日志核对结果。' : '应用提交有效快照后，概括页会自动更新。')}</p>
       <button disabled={!online} onClick={logs}><ScrollText />查看服务日志</button>
     </section>
   }
@@ -85,7 +87,7 @@ export function Native({ service, client, online, scope, logs }: Selected & { cl
     {Boolean(snapshot.metrics?.length) && <dl className="numbers">
       {snapshot.metrics!.map(({ label, value }, index) => <div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>}
-    <small className="caption">{freshness[meta.freshness]} {time} · {snapshot.runId} · 快照 {meta.revision}</small>
+    <small className="caption">{freshness[displayed.freshness]} {time} · {snapshot.runId} · 快照 {displayed.revision}</small>
   </>
 }
 
@@ -110,6 +112,7 @@ export function Overview({ client, scope, ...selected }: Selected & { client: Cl
   const { service, details } = selected
   const { id, page, runId } = service
   const ai = page?.source === 'native'
+  const identity = runId === undefined ? [id, service.kind, service.observed, service.lastRunId ?? page?.revision] : [id, runId]
   return <article className="panel" aria-label="服务概括">
     <header>
       <Mark service={service} />
@@ -121,7 +124,7 @@ export function Overview({ client, scope, ...selected }: Selected & { client: Cl
       </div>
       <button onClick={details}><SlidersHorizontal />运行详情</button>
     </header>
-    {ai ? <Native key={JSON.stringify([id, runId, page.revision, page.freshness])}
+    {ai ? <Native key={JSON.stringify(identity)}
         {...selected} client={client} scope={scope} /> : <Basic {...selected} />}
   </article>
 }
