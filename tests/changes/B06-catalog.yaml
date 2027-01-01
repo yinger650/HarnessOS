@@ -1,0 +1,47 @@
+- kind: feature
+  behavior: 使用隔离 Chromium 访问生产构建，交换一次码、清除片段、刷新会话并在认证失败时拒绝读取
+  sources: [web/index.html, web/playwright.config.ts, web/tests/fixture.ts, web/src/catalog.tsx, web/src/api.ts]
+  tests: [tests/test_catalog.py::test_disconnection_and_session]
+  review: 真实 Chromium 加载同源静态资源，拦截所有网络请求。验证了短码清除、刷新复用及拒绝读取。宿主 Cookie 属性由 API 集成测试负责。
+- kind: feature
+  behavior: 文件与文本预检、确认后注册、显式启停和操作查询，冲突及失败时显示原因
+  sources: [web/src/api.ts, web/src/drawers.tsx, web/src/catalog.tsx]
+  tests: [tests/test_catalog.py::test_keyboard_registration_lifecycle]
+  review: 两种宽度均核对了预检原文、注册体、版本及幂等头，预检失败或编辑后不可提交旧结果。双击不重复写入，模拟依赖冲突和操作失败可见。
+- kind: fix
+  behavior: 首次注册替换空目录入口后恢复键盘焦点，概括页和抽屉的日志入口名称可区分
+  sources: [web/src/catalog.tsx, web/src/ui.tsx, web/src/page.tsx, web/src/catalog.css]
+  tests: [tests/test_catalog.py::test_keyboard_registration_lifecycle]
+  lesson: KB-catalog-focus
+  review: 首轮出现焦点回落及日志按钮多重匹配。修复后 390 和 1440 像素键盘导入、查看日志、停止与关闭抽屉均通过。
+- kind: feature
+  behavior: 服务日志与简报正文按纯文本读取，离线、采样陈旧或实例归属未知时显式降级
+  sources: [web/src/ui.tsx, web/src/drawers.tsx, web/src/page.tsx, web/src/sync.ts]
+  tests:
+    - tests/test_catalog.py::test_disconnection_and_session
+    - tests/test_catalog.py::test_one_page_isolation
+  review: 脚本和标签保留为文字，未生成可执行节点。断开后展示上次同步时间，禁止写操作，陈旧的资源数值显示未知。
+- kind: fix
+  behavior: 收到目录级权限拒绝后立即移除打开的简报和日志，服务级拒绝不阻塞导航
+  sources: [web/src/api.ts, web/src/sync.ts, web/src/catalog.tsx]
+  tests:
+    - tests/test_catalog.py::test_disconnection_and_session
+    - tests/test_catalog.py::test_one_page_isolation
+  lesson: KB-catalog-revocation
+  review: 旧实现把撤权当作临时断网，仍保留正文。目录明确拒绝读取后清除数据，并区分超时、401、目录 403 和单页 403。
+- kind: feature
+  behavior: 优先显示待处理任务，按主机与用户记住选择和产物已读状态，支持原生概括页及公共服务基础页
+  sources: [web/src/page.tsx, web/src/catalog.tsx, web/src/ui.tsx, web/src/catalog.css, web/src/sync.ts]
+  tests: [tests/test_catalog.py::test_one_page_isolation]
+  review: 两种宽度均检查了指标、阶段、正文、公共服务来源和依赖。切换用户或收到新产物不会继承旧标记，历史任务和长文本在手机宽度可读。
+- kind: feature
+  behavior: 仅请求选中页，按服务、实例和版本绑定响应，过期只读并隔离空快照、格式错误与迟到的数据
+  sources: [web/src/api.ts, web/src/sync.ts, web/src/page.tsx]
+  tests: [tests/test_catalog.py::test_one_page_isolation]
+  review: 已模拟迟到响应、跨实例、304、过期、无权限、缺失和异常快照。目录按两秒间隔轮询，真实服务联调及 Mac 登录会话留给 C02。
+- kind: fix
+  behavior: 未选中服务的无效业务状态降级为异常标签，其他卡片仍可用
+  sources: [web/src/ui.tsx]
+  tests: [tests/test_catalog.py::test_one_page_isolation]
+  lesson: KB-catalog-state
+  review: 异常枚举曾在生成状态标签时中断渲染。加入字典边界检查后，故障服务与正常公共页仍可导航。

@@ -1,0 +1,22 @@
+{
+  "name": "harnessos-catalog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/catalog.tsx --bundle --minify --target=es2022 --legal-comments=eof --loader:.svg=file --asset-names=[name] --outfile=dist/catalog.js && cp index.html dist/",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "lucide-react": "1.98.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
