@@ -1,0 +1,19 @@
+- kind: fix
+  behavior: B05 接管时持续读取原实例的标准输出和错误，宿主异常退出或等待超时不让服务下次写日志时断管
+  sources: [internal/logpipe/logpipe.go]
+  tests:
+    - tests/test_logpipe.py::test_supervisor_exit
+  lesson: KB-logpipe-supervisor
+  review: Linux 真实子进程等到旧宿主退出后才获准写入。原联调夹具在第二条日志收到 SIGPIPE，改接独立读端后续写成功并回收。每个运行实例新增一个同用户读取进程。Darwin 仅交叉编译，待真机复核。
+- kind: feature
+  behavior: T15 沿用已有日志写入器，按完整行脱敏，读取运行中的尾行并在写端全关后刷出末行，向仍在场的宿主报告丢弃
+  sources: [internal/logpipe/logpipe.go]
+  tests:
+    - tests/test_logpipe.py::test_redaction_and_delivery
+  review: Linux 通过分片敏感字段、半行、16 KiB 整行和超限丢弃回归。接管后的新宿主能读脱敏日志，但无法取得旧宿主所启读端的退出码。
+- kind: feature
+  behavior: B05 私有管道确认日志目录可用后才允许启动，拒绝链接和无管道入口，超时清理未交付的读端，启动失败后关闭写端
+  sources: [internal/logpipe/logpipe.go]
+  tests:
+    - tests/test_logpipe.py::test_private_startup_and_cleanup
+  review: Linux 故障注入覆盖拒绝无效路径、未确认启动、服务可执行文件缺失。宿主须在启动尝试返回后立即调用 Release，服务及其后代保留写端时读端持续工作。
