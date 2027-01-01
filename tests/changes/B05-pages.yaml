@@ -1,0 +1,38 @@
+- kind: feature
+  behavior: T47 绑定宿主分配的运行目录，仅读取同一用户的独立普通文件，拒绝链接、目录替换与超出 64 KiB 的文件
+  sources: [internal/onepage/frame.go, internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_private_file_boundary
+  review: Linux 临时目录中恰好 64 KiB 可读，多一字节、FIFO、软硬链接和换目录均拒绝。不同 UID 使用合成 stat 核对策略，真实跨用户 API 鉴权交给 B05 接口。
+- kind: fix
+  lesson: KB-page-private
+  behavior: T47 权限过宽的目录以及组或其他用户可写的页面不进入有效投影
+  sources: [internal/onepage/frame.go]
+  tests:
+    - tests/test_onepage.py::test_private_file_boundary
+  review: 预提交版本允许 0755 目录。Linux 复测共享权限触发 error、0700 恢复接收、开放文件写权限后再次拒绝。读端不修改权限。
+- kind: feature
+  behavior: T47 校验嵌入的原生 Schema、UTF-8、重复键、版本、身份、严格递增序号，错误不替换最后合法正文
+  sources: [contracts/snapshot.go, internal/onepage/frame.go, internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_untrusted_frames
+  review: Linux 逐条拒绝未知字段、转义同名键、嵌套重复键、越界、错服务与错 run，回退序号和同序篡改保留前帧。下一合法帧可以恢复。
+- kind: feature
+  behavior: T47 按宿主时间限制读盘，10 秒首帧期限、90 秒陈旧、退出时强读并核对 job 结果与终帧
+  sources: [internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_host_time_and_final_frame
+  review: 可控时钟验证重复读取不能续期，强制终读可越过两秒间隔。符合退出结果的终帧冻结为 history，缺帧与矛盾状态均为 error，读端无调度权限。
+- kind: fix
+  lesson: KB-page-late
+  behavior: T47 延迟获取锁的旧请求不得将 stale 倒退到 fresh 或凭空产生版本
+  sources: [internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_host_time_and_final_frame
+  review: 第 90 秒后输入第 89 秒在修复前倒退，Linux 复测保持陈旧和原版本，收到更高序号后恢复。
+- kind: feature
+  behavior: T47 同一帧只增加一个宿主 revision，卡片与详情一致，事件只输出服务 ID 和版本
+  sources: [internal/onepage/reader.go]
+  tests:
+    - tests/test_onepage.py::test_public_projection_and_concurrency
+  review: Linux 32 个并发请求产生一次变更，修改返回副本不污染缓存，事件不带正文。十轮乱序竞态检查通过。跨运行持久化及会话选择由宿主负责。
