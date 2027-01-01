@@ -1,0 +1,47 @@
+- kind: feature
+  behavior: T14 按运行实例与进程身份计算组 CPU 增量和 RSS，组内去重，缺样、逃逸子进程和休眠后的基线明确标识
+  sources:
+    - internal/metrics/sample.go
+    - internal/metrics/process_linux.go
+    - internal/metrics/process_darwin.go
+    - internal/metrics/ps.go
+  tests:
+    - tests/test_observability.py::test_group_metrics
+  review: Linux 实跑父子夹具与 ps 对照，忙进程对照自身 CPU 时钟，模拟 30 轮组 CPU 超过单核。不同 PID 的共享页仍可能重计。Darwin 格式回放和交叉编译不能替代真机。在隔离 Mac 运行 HOS_T14_STEADY=1 go test -count=1 -v -run TestProcessGroupFixture ./internal/metrics 做 30 次十秒同窗对照。
+- kind: feature
+  behavior: T15 按完整行先脱敏后落盘，单行上限 16 KiB，轮转保留五份各 10 MiB，读取最近 1 至 500 行
+  sources: [internal/logs/files.go, internal/logs/writer.go, internal/manageddir/root.go]
+  tests:
+    - tests/test_observability.py::test_log_redaction_rotation_and_tail
+  review: 实测跨写入分片、测试标记、常见凭据字段、超长行、重启续写、轮转顺序、并发读取及链接拒绝。调用方需传入不带字段名的真实秘密值，同 UID 代码不构成隔离边界。HTTP 鉴权由 B05 负责。
+- kind: fix
+  behavior: T15 读取上限长度的最后一行时仍能识别它与前一行的分隔符
+  sources: [internal/logs/files.go]
+  tests:
+    - tests/test_observability.py::test_log_redaction_rotation_and_tail
+  lesson: KB-metrics-tail
+  review: Linux 边界用例最初得到零行，多回读一个字节后返回完整 16384 字节正文。保留拒绝截断行的检查。
+- kind: feature
+  behavior: T15 有界异步队列限流，阻塞和磁盘故障不阻塞业务写入，统计丢弃并报告关闭错误
+  sources: [internal/logs/writer.go]
+  tests:
+    - tests/test_observability.py::test_log_backpressure
+    - tests/test_observability.py::test_log_redaction_rotation_and_tail
+  review: Linux 实跑 A04 flood。注入阻塞磁盘时完成十万行写入并统计丢弃。假时钟验证限流恢复，故障注入确认磁盘错误可见。Close 需要等待已接收的日志处理完毕。
+- kind: feature
+  behavior: T16 仅告警，支持可持久化的临时 RSS 阈值，重启后到期仅恢复一次
+  sources: [internal/metrics/alerts.go]
+  tests:
+    - tests/test_observability.py::test_alert_restore_and_expiry
+  review: Linux 实测阈值和时长上下界、关闭告警、未知指标、序列化重启、到期瞬间与回拨。控制层须串行更新并在同一事务记录到期事件和清理覆盖，未在本组件操作数据库或进程。
+- kind: feature
+  behavior: T17 私有目录按普通文件逻辑字节求和，避免跟随链接，缺少权限保留部分结果
+  sources: [internal/manageddir/root.go, internal/metrics/directory.go]
+  tests:
+    - tests/test_observability.py::test_logical_bytes_and_partial
+  review: Linux 实测文件与目录内外链接、尾斜线、父目录拒绝、稀疏文件与注入拒绝访问。复用了 KB-mac-home-link 的词法反例并增加目录描述符核验。仍需在 macOS 上核对系统路径别名和权限。
+- kind: feature
+  behavior: 在 B03 的 macOS runner 复核 30 个连续十秒窗口，其他分支可显式启用长测
+  sources: [Makefile]
+  tests: [tests/test_observability.py::test_steady_mac_acceptance]
+  review: mac-test 保留常规全量测试；长测只运行一组隔离父子进程并核对 ps 基准。
