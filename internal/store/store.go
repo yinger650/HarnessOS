@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -64,11 +66,45 @@ CREATE TABLE overrides(service_id TEXT PRIMARY KEY, data BLOB NOT NULL);
 
 func dsn(path string) string { return (&url.URL{Scheme: "file", Path: path}).String() }
 
+// Walk each parent by descriptor so that mkdir never traverses an alias.
+func walk(path string, create bool) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return os.ErrInvalid
+	}
+	if runtime.GOOS == "darwin" && (strings.HasPrefix(path+"/", "/tmp/") || strings.HasPrefix(path+"/", "/var/")) {
+		path = "/private" + path
+	}
+	if path == "/" {
+		return nil
+	}
+	const flags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_CLOEXEC | unix.O_NOFOLLOW
+	fd, err := unix.Open("/", flags, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { unix.Close(fd) }()
+	for _, name := range strings.Split(path[1:], "/") {
+		next, err := unix.Openat(fd, name, flags, 0)
+		if create && errors.Is(err, unix.ENOENT) {
+			if err = unix.Mkdirat(fd, name, 0700); err != nil && !errors.Is(err, unix.EEXIST) {
+				return err
+			}
+			next, err = unix.Openat(fd, name, flags, 0)
+		}
+		if err != nil {
+			return err
+		}
+		unix.Close(fd)
+		fd = next
+	}
+	return nil
+}
+
 func Open(home string) (*Store, error) {
 	if !filepath.IsAbs(home) || filepath.Clean(home) != home {
 		return nil, errors.New("absolute clean home required")
 	}
-	if err := os.MkdirAll(home, 0700); err != nil {
+	if err := walk(home, true); err != nil {
 		return nil, err
 	}
 	var st unix.Stat_t
@@ -174,7 +210,7 @@ func check(path string) error {
 	return nil
 }
 func (s *Store) Backup(path string) error {
-	if !filepath.IsAbs(path) {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || walk(filepath.Dir(path), false) != nil {
 		return errors.New("absolute snapshot path required")
 	}
 	out, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
@@ -207,10 +243,22 @@ func (s *Store) Backup(path string) error {
 	return check(path)
 }
 
+func standalone(snapshot string) error {
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		if _, err := os.Lstat(snapshot + suffix); !errors.Is(err, os.ErrNotExist) {
+			return errors.New("restore requires a standalone snapshot from Backup")
+		}
+	}
+	return nil
+}
+
 // Restore always targets a new directory. It never replaces a live database.
 func Restore(snapshot, dest string) error {
-	if !filepath.IsAbs(dest) || !filepath.IsAbs(snapshot) {
+	if filepath.Clean(dest) != dest || filepath.Clean(snapshot) != snapshot || walk(filepath.Dir(dest), false) != nil || walk(filepath.Dir(snapshot), false) != nil {
 		return errors.New("absolute paths required")
+	}
+	if err := standalone(snapshot); err != nil {
+		return err
 	}
 	in, err := os.OpenFile(snapshot, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
@@ -236,6 +284,18 @@ func Restore(snapshot, dest string) error {
 	}
 	if err = check(f.Name()); err != nil {
 		return err
+	}
+	if err = standalone(snapshot); err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", dsn(f.Name())+"?mode=ro&immutable=1")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var version int
+	if err = db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		return errors.New("unsupported snapshot version")
 	}
 	return os.Rename(f.Name(), filepath.Join(dest, "hos.sqlite"))
 }
