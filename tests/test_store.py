@@ -8,5 +8,6 @@ class StoreTest(unittest.TestCase):
                                 cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=240)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for name in ['AtomicReplay', 'CommitFailureNoSideEffect', 'InterruptedMigrationAndRecovery',
-                     'ActiveRunAndRetention', 'RejectLinkedDatabase', 'PendingOperationIsolation']:
+                     'ActiveRunAndRetention', 'RejectLinkedDatabase', 'PendingOperationIsolation', 'ReviewRefuseAncestorLink',
+                     'ReviewRefuseSnapshotWithNewerSchema', 'ReviewNoWalLoss', 'ReviewAtomicAbortAndReplay']:
             self.assertIn('--- PASS: Test' + name + ' ', result.stdout)
