@@ -1,0 +1,15 @@
+- kind: feature
+  behavior: 拒绝依赖环与未就绪的依赖，停止时返回阻塞者，连续健康失败只标降级
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_reconciliation_and_job_replay]
+  review: 使用隔离数据库、可控进程和回环健康服务测试阻塞与恢复。健康探测不跟随重定向，不能导致重启风暴。
+- kind: feature
+  behavior: 按服务串行提交期望，操作落盘后启动，退出退避、手动停止和重启恢复可重放
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_reconciliation_and_job_replay]
+  review: 人工停止与退出同时发生不会复活，十分钟内五次退避跨序列化保留。身份无法证明时保留 unknown。
+- kind: feature
+  behavior: 定时任务按 UTC 触发，业务键只保留一个所有者，错过时点不补发
+  sources: [internal/control/manager.go, internal/control/policy.go]
+  tests: [tests/test_control.py::test_reconciliation_and_job_replay]
+  review: 验证重复请求、重叠、时钟回拨、跨日和未决回执。中断的任务进入核账状态，保留业务键。
