@@ -36,6 +36,7 @@ smoke: build
 mac-test: smoke
 	@test "$$(uname -s)" = Darwin || { echo 'BLOCKED: macOS required' >&2; exit 1; }
 	go test -mod=readonly -count=1 ./...
+	@if [ "$$GITHUB_HEAD_REF" = "hos/B03-metrics" ] || [ "$$HOS_MAC_ACCEPTANCE" = "1" ]; then HOS_T14_STEADY=1 go test -v -mod=readonly -count=1 -run "^TestProcessGroupFixture$$" ./internal/metrics; fi
 
 ci: drift smoke
 	test -z "$$(gofmt -l contracts/*.go cmd/*/*.go)"

@@ -49,3 +49,10 @@ class ObservabilityTest(unittest.TestCase):
         self.assertIn(('manageddir', 'TestRejectLinksAndTraversal'), self.passed)
         self.assertIn(('metrics', 'TestDirectory'), self.passed)
         self.assertIn(('metrics', 'TestDirectoryPartial'), self.passed)
+
+    def test_steady_mac_acceptance(self):
+        steps = subprocess.run(['make', '-n', 'mac-test'], cwd=ROOT, text=True,
+                               capture_output=True, check=True).stdout
+        self.assertIn('HOS_T14_STEADY=1 go test', steps)
+        self.assertIn('TestProcessGroupFixture', steps)
+        self.assertIn(('metrics', 'TestProcessGroupFixture'), self.passed)

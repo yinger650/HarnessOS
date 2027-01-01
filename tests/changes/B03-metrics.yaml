@@ -40,3 +40,8 @@
   tests:
     - tests/test_observability.py::test_logical_bytes_and_partial
   review: Linux 实测文件与目录内外链接、尾斜线、父目录拒绝、稀疏文件与注入拒绝访问。复用了 KB-mac-home-link 的词法反例并增加目录描述符核验。仍需在 macOS 上核对系统路径别名和权限。
+- kind: feature
+  behavior: 在 B03 的 macOS runner 复核 30 个连续十秒窗口，其他分支可显式启用长测
+  sources: [Makefile]
+  tests: [tests/test_observability.py::test_steady_mac_acceptance]
+  review: mac-test 保留常规全量测试；长测只运行一组隔离父子进程并核对 ps 基准。
