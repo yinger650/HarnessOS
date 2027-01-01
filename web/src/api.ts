@@ -3,6 +3,7 @@ import type {
 } from '../../contracts/types.gen'
 
 export type Service = ServiceView & {
+  lastRunId?: string
   dependsOn?: string[]
   healthPort?: number
   lastError?: string
