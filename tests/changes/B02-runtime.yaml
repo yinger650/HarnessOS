@@ -1,0 +1,40 @@
+- kind: feature
+  behavior: T10 会话隔离、组内 TERM、宽限期后复核存活成员再升级 KILL，多次停止和等待安全
+  sources: [internal/runtime/process.go, internal/runtime/identity_linux.go, internal/runtime/identity_darwin.go, go.mod, go.sum]
+  tests:
+    - tests/test_runtime.py::test_group_and_independent_peer
+    - tests/test_runtime.py::test_recovery_and_stale_identity
+  review: Linux 隔离三层夹具中组长先退出、末层忽略 TERM，宽限期后全部退出，独立对照组存活。Darwin 只交叉编译，本次不计入 Mac 实测。
+- kind: feature
+  behavior: T11 启动标识、PID、启动时刻、UID、PGID 和会话不符时隔离，重启后按身份观察非子进程
+  sources: [internal/runtime/process.go, internal/runtime/identity_linux.go, internal/runtime/identity_darwin.go]
+  tests:
+    - tests/test_runtime.py::test_recovery_and_stale_identity
+  review: Linux 各类错配均拒绝，真实启动父进程退出后接管并停止，退出码显式未知。仅持久化且经控制层核对的运行记录可用于接管，绝不按裸 PID 发信号。
+- kind: fix
+  lesson: KB-runtime-empty-group
+  behavior: T11 记录中的组为空且组长 PID 实为其他组成员时返回身份冲突
+  sources: [internal/runtime/process.go]
+  tests:
+    - tests/test_runtime.py::test_group_and_independent_peer
+  review: 预提交反例曾误报停止成功，Linux 复测返回 ErrIdentity，真实组和独立对照组未收到错误信号。
+- kind: feature
+  behavior: T12 提交运行记录后放行 exec，拒写、父进程中断和 exec 失败均回收启动器
+  sources: [internal/runtime/launch.go]
+  tests:
+    - tests/test_runtime.py::test_gate_blocks_uncommitted_work
+    - tests/test_runtime.py::test_absolute_paths_and_environment
+  review: Linux 注入回调失败、父进程中断及异常格式，确认前两者无业务标记，三者均无活跃启动器。提交后仍需由控制层处理真实进程的退出结果。
+- kind: feature
+  behavior: T13 中文含空格路径、字面量参数、宿主环境白名单、标准流及退出状态传递
+  sources: [internal/runtime/launch.go, internal/runtime/process.go]
+  tests:
+    - tests/test_runtime.py::test_absolute_paths_and_environment
+  review: Linux 在无有效 PATH 下执行，参数保持原样、One Page 路径可达、控制变量未继承。拒绝非法环境和末级链接，可信程序来源和祖先路径由注册阶段核查。
+- kind: fix
+  lesson: KB-runtime-snapshot
+  behavior: T12、T13 持久化回调不能替换已核准的命令参数和环境
+  sources: [internal/runtime/launch.go]
+  tests:
+    - tests/test_runtime.py::test_only_execute_approved_input
+  review: 回调修改切片曾令夹具错误写入。固定请求后 Linux 复测收到原始参数和环境，未写业务标记。
