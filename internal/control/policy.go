@@ -28,12 +28,28 @@ func SpecOf(r store.Service) Spec { var d Spec; _ = json.Unmarshal(r.Manifest, &
 
 type State struct {
 	Observed, Health, LastError, RunID string
+	LastRunID                          string
 	Pending, Action, LogicalKey        string
 	RetryAt, Cursor                    time.Time
 	Failures                           []time.Time
 	Misses                             int
 	ActiveRevision                     int64
 	ActiveManifest                     []byte
+}
+
+// A reserved scheduler launch has no HTTP operation ID. Until the launcher
+// commits or recovery marks it for reconciliation, it still owns the service.
+func (s State) busy() bool { return s.Pending != "" || s.Action == "run" }
+
+func (s State) awaitingDependency() bool {
+	return s.Observed == "backoff" && s.LastError == "DEPENDENCY_NOT_READY" && s.RunID == ""
+}
+
+func (s State) activeSpec(row store.Service) Spec {
+	if len(s.ActiveManifest) > 0 {
+		return SpecOf(store.Service{Manifest: s.ActiveManifest})
+	}
+	return SpecOf(row)
 }
 
 func StateOf(row store.Service) State {
@@ -146,7 +162,9 @@ func dependencies(rows []store.Service, proposed Spec) error {
 		}
 		d := SpecOf(row)
 		all[row.ID] = d
-		if d.HealthPort != 0 && d.HealthPort == proposed.HealthPort {
+		// A staged revision must not free the active listener.
+		if proposed.HealthPort != 0 && (d.HealthPort == proposed.HealthPort ||
+			StateOf(row).activeSpec(row).HealthPort == proposed.HealthPort) {
 			return problem(409, "PORT_CONFLICT", d.ID)
 		}
 	}
@@ -182,7 +200,9 @@ func ready(tx *store.Tx, d Spec) error {
 			return err
 		}
 		s := StateOf(r)
-		if s.Observed != "running" && s.Observed != "available" || s.Health == "degraded" || SpecOf(r).HealthPort != 0 && s.Health != "healthy" {
+		if (s.Observed != "running" && s.Observed != "available") ||
+			r.Desired == "stopped" || s.Action == "stop" || s.Action == "restart" ||
+			s.Health == "degraded" || (s.activeSpec(r).HealthPort != 0 && s.Health != "healthy") {
 			return problem(409, "DEPENDENCY_NOT_READY", id)
 		}
 	}
@@ -196,7 +216,7 @@ func unreferenced(tx *store.Tx, id string, remove bool) error {
 	var blocked []string
 	for _, r := range rows {
 		st := StateOf(r)
-		if !remove && r.Desired != "running" && r.Desired != "enabled" && st.RunID == "" {
+		if !remove && r.Desired != "running" && r.Desired != "enabled" && st.RunID == "" && !st.busy() {
 			continue
 		}
 		deps := SpecOf(r).DependsOn
@@ -251,7 +271,7 @@ func (m *Manager) Apply(actor, key string, d Spec, raw []byte, rev int64) (store
 				return store.Reply{}, problem(412, "REVISION_MISMATCH")
 			}
 			st = StateOf(row)
-			if SpecOf(row).Kind != d.Kind || st.Pending != "" {
+			if SpecOf(row).Kind != d.Kind || st.busy() {
 				return store.Reply{}, problem(409, "INCOMPATIBLE_UPDATE")
 			}
 		}
@@ -283,7 +303,7 @@ func (m *Manager) Remove(actor, key, id string, rev int64) (store.Reply, error) 
 			return store.Reply{}, problem(412, "REVISION_MISMATCH")
 		}
 		st := StateOf(row)
-		if st.Pending != "" || st.RunID != "" || row.Desired == "running" || row.Desired == "enabled" {
+		if st.busy() || st.RunID != "" || row.Desired == "running" || row.Desired == "enabled" {
 			return store.Reply{}, problem(409, "ACTIVE")
 		}
 		if err = unreferenced(tx, id, true); err != nil {

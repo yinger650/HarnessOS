@@ -11,6 +11,10 @@ import (
 	"github.com/yinger650/HarnessOS/internal/store"
 )
 
+// ErrExitUnknown means a previously adopted process is confirmed gone, but
+// the kernel cannot supply a wait status. Other Wait errors require isolation.
+var ErrExitUnknown = errors.New("verified exit without wait status")
+
 type Process interface {
 	Stop(time.Duration) error
 	Wait() (int, error)
@@ -23,6 +27,8 @@ type slot struct {
 	sync.Mutex
 	process   Process
 	nextProbe time.Time
+	watching  string
+	queued    atomic.Bool
 }
 type Manager struct {
 	DB      *store.Store
@@ -58,7 +64,18 @@ func (m *Manager) Action(actor, key, id string, a contracts.Action, rev int64) (
 		if d.Kind == "managed" {
 			return store.Reply{}, problem(422, "READ_ONLY")
 		}
-		if st.Pending != "" || st.Observed == "unknown" {
+		// A worker waiting on startup dependencies has no process to stop.
+		// Cancel its previous operation atomically with the explicit stop.
+		if d.Kind == "worker" && a.Action == "stop" && st.awaitingDependency() && st.Pending != "" {
+			if err := tx.Complete(st.Pending, "", "CANCELLED"); err != nil {
+				return store.Reply{}, err
+			}
+			if err := tx.Emit(id, "", "operation.cancelled", "MANUAL_STOP"); err != nil {
+				return store.Reply{}, err
+			}
+			st.Action, st.Pending = "", ""
+		}
+		if st.busy() || st.Observed == "unknown" {
 			return store.Reply{}, problem(409, "BUSY_OR_UNKNOWN")
 		}
 		if (a.Action == "run") != (a.LogicalKey != nil) {
@@ -105,6 +122,7 @@ func (m *Manager) Action(actor, key, id string, a contracts.Action, rev int64) (
 			if err = tx.Reserve(id, *a.LogicalKey, row.Digest, tx.OpID); err != nil {
 				return store.Reply{}, err
 			}
+			st.LastRunID = ""
 			st.LogicalKey = *a.LogicalKey
 		default:
 			return store.Reply{}, problem(422, "UNSUPPORTED_ACTION")
@@ -121,7 +139,15 @@ func (m *Manager) Action(actor, key, id string, a contracts.Action, rev int64) (
 	return r, err
 }
 func (m *Manager) enqueue(s *slot, id string) {
-	m.tasks.Go(func() { s.Lock(); defer s.Unlock(); m.drive(s, id) })
+	if m.closing.Load() || !s.queued.CompareAndSwap(false, true) {
+		return
+	}
+	m.tasks.Go(func() {
+		s.Lock()
+		defer s.Unlock()
+		s.queued.Store(false)
+		m.drive(s, id)
+	})
 }
 
 func finish(tx *store.Tx, row store.Service, st State, code string) error {
@@ -175,8 +201,7 @@ func (m *Manager) drive(s *slot, id string) {
 		}
 		grace := SpecOf(store.Service{Manifest: st.ActiveManifest}).StopGraceSeconds
 		if err = s.process.Stop(time.Duration(grace) * time.Second); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			st.Observed = "unknown"
-			m.endAction(row, st, "IDENTITY_UNKNOWN")
+			m.abandon(s, id)
 		}
 		return // wait() records the exit before restarting or completing a stop
 	}
@@ -192,10 +217,27 @@ func (m *Manager) drive(s *slot, id string) {
 		return
 	}
 	if err = m.DB.Update(func(tx *store.Tx) error { return ready(tx, d) }); err != nil {
+		var issue *Fault
+		if d.Kind == "worker" && errors.As(err, &issue) && issue.Code == "DEPENDENCY_NOT_READY" {
+			// An upstream may still be recovering. Wait for readiness without
+			// charging a crash retry or resubmitting jobs.
+			st.Observed = "backoff"
+			st.RetryAt = time.Time{}
+			st.LastError = "DEPENDENCY_NOT_READY"
+			m.DB.Update(func(tx *store.Tx) error {
+				if err := st.Save(tx, row); err != nil {
+					return err
+				}
+				return tx.Emit(id, "", "service.backoff", st.LastError)
+			})
+			return
+		}
 		st.Observed = "failed"
 		m.endAction(row, st, "DEPENDENCY_NOT_READY")
 		return
 	}
+	// Never show a previous run's page as belonging to the next launch.
+	st.LastRunID = ""
 	run := store.ID()
 	var committed bool
 	p, err := m.runtime.Start(d, run, st.LogicalKey, func(identity []byte) error {
@@ -236,16 +278,52 @@ func (m *Manager) drive(s *slot, id string) {
 	s.nextProbe = time.Time{}
 	st.Observed = "running"
 	st.RetryAt = time.Time{}
-	if err = m.endAction(row, st, ""); err != nil {
-		_ = p.Stop(time.Second)
-	}
 	m.watch(s, id, run, p)
+	if err = m.endAction(row, st, ""); err != nil {
+		if err := p.Stop(time.Second); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			m.abandon(s, id)
+		}
+	}
 }
+
+// abandon runs under the service lock after Stop refused to confirm ownership.
+// Keep the run open for a future identity check. An uncancellable Wait may
+// return much later, even after the DB has closed, and must not touch it.
+func (m *Manager) abandon(s *slot, id string) {
+	s.process = nil
+	if s.watching != "" {
+		s.watching = ""
+		m.tasks.Done()
+	}
+	m.DB.Update(func(tx *store.Tx) error {
+		row, err := tx.Get(id)
+		if err != nil {
+			return err
+		}
+		return quarantine(tx, row, StateOf(row))
+	})
+}
+
+func quarantine(tx *store.Tx, row store.Service, st State) error {
+	st.Observed, st.Health = "unknown", "unknown"
+	st.LastRunID = ""
+	return finish(tx, row, st, "IDENTITY_UNKNOWN")
+}
+
 func (m *Manager) watch(s *slot, id, run string, p Process) {
-	m.tasks.Go(func() {
+	// Only one side (abandon or this callback) releases the wait-group
+	// reference. Both test and clear watching while owning the service lock.
+	s.watching = run
+	m.tasks.Add(1)
+	go func() {
 		code, waitErr := p.Wait()
 		s.Lock()
 		defer s.Unlock()
+		if s.watching != run {
+			return
+		}
+		s.watching = ""
+		defer m.tasks.Done()
 		s.process = nil
 		restart := false
 		err := m.DB.Update(func(tx *store.Tx) error {
@@ -257,7 +335,11 @@ func (m *Manager) watch(s *slot, id, run string, p Process) {
 			if st.RunID != run {
 				return errors.New("run changed")
 			}
-			d := SpecOf(store.Service{Manifest: st.ActiveManifest})
+			if waitErr != nil && !errors.Is(waitErr, ErrExitUnknown) {
+				return quarantine(tx, row, st)
+			}
+			d := st.activeSpec(row)
+			st.LastRunID = run
 			st.RunID = ""
 			st.ActiveRevision = 0
 			st.Health = "unknown"
@@ -267,7 +349,10 @@ func (m *Manager) watch(s *slot, id, run string, p Process) {
 			switch {
 			case d.Kind == "job":
 				st.Observed = "succeeded"
-				if code != 0 || waitErr != nil {
+				if waitErr != nil {
+					st.Observed = "failed"
+					outcome = "RECONCILE_RECEIPT"
+				} else if code != 0 {
 					st.Observed = "failed"
 					outcome = "JOB_FAILED"
 				}
@@ -275,8 +360,14 @@ func (m *Manager) watch(s *slot, id, run string, p Process) {
 			case st.Action == "restart":
 				restart = true
 			case waitErr != nil:
-				st.Observed = "unknown"
+				// Ownership was verified and the process is gone. Its exit
+				// status cannot justify an automatic on-failure restart.
 				outcome = "EXIT_UNKNOWN"
+				if d.Restart == "always" {
+					st.Failed(time.Now())
+				} else {
+					st.Observed = "failed"
+				}
 			case d.Restart == "always" || code != 0 && d.Restart == "on-failure":
 				st.Failed(time.Now())
 			case code != 0:
@@ -286,7 +377,11 @@ func (m *Manager) watch(s *slot, id, run string, p Process) {
 			if err := tx.EndRun(run, st.Observed, code); err != nil {
 				return err
 			}
-			if err := tx.Emit(id, run, "run.exited", st.Observed); err != nil {
+			result := st.Observed
+			if waitErr != nil {
+				result = "EXIT_UNKNOWN"
+			}
+			if err := tx.Emit(id, run, "run.exited", result); err != nil {
 				return err
 			}
 			if restart {
@@ -297,7 +392,7 @@ func (m *Manager) watch(s *slot, id, run string, p Process) {
 		if err == nil && restart {
 			m.drive(s, id)
 		}
-	})
+	}()
 }
 
 // Recover never resubmits an interrupted job. An ambiguous identity requires manual inspection.
@@ -306,6 +401,7 @@ func (m *Manager) Recover() error {
 	if err != nil {
 		return err
 	}
+	var resume []string
 	for _, row := range rows {
 		st := StateOf(row)
 		d := SpecOf(row)
@@ -315,11 +411,16 @@ func (m *Manager) Recover() error {
 			if err != nil {
 				return err
 			}
+			if run.ID != st.RunID {
+				if err := m.DB.Update(func(tx *store.Tx) error { return quarantine(tx, row, st) }); err != nil {
+					return err
+				}
+				continue
+			}
 			p, err := m.runtime.Adopt(run)
 			if err != nil {
 				if !errors.Is(err, os.ErrProcessDone) {
-					st.Observed = "unknown"
-					if err = m.endAction(row, st, "IDENTITY_UNKNOWN"); err != nil {
+					if err = m.DB.Update(func(tx *store.Tx) error { return quarantine(tx, row, st) }); err != nil {
 						return err
 					}
 					continue
@@ -328,7 +429,14 @@ func (m *Manager) Recover() error {
 					if err := tx.EndRun(run.ID, "unknown", -1); err != nil {
 						return err
 					}
+					if err := tx.Emit(row.ID, run.ID, "run.exited", "EXIT_UNKNOWN"); err != nil {
+						return err
+					}
+					if st.Observed == "running" || st.Observed == "stopping" {
+						st.LastRunID = run.ID
+					}
 					st.RunID = ""
+					st.Health = "unknown"
 					st.ActiveRevision = 0
 					st.ActiveManifest = nil
 					st.Observed = "stopped"
@@ -346,7 +454,10 @@ func (m *Manager) Recover() error {
 			} else {
 				s.Lock()
 				s.process = p
+				st.LastRunID = ""
 				st.Observed = "running"
+				st.Health = "unknown"
+				st.Misses = 0
 				if st.Action != "stop" && st.Action != "restart" {
 					err = m.endAction(row, st, "")
 				}
@@ -356,16 +467,22 @@ func (m *Manager) Recover() error {
 					return err
 				}
 			}
-		} else if st.Pending != "" && st.Action == "run" {
+		} else if st.Action == "run" {
 			st.Observed = "failed"
+			st.LastRunID = ""
 			if err = m.endAction(row, st, "RECONCILE_RECEIPT"); err != nil {
 				return err
 			}
 			continue
 		}
 		if st.Pending != "" || d.Kind == "worker" && row.Desired == "running" && st.Observed == "stopped" {
-			m.enqueue(s, row.ID)
+			resume = append(resume, row.ID)
 		}
+	}
+	// Check every existing identity before allowing even the first dependent
+	// to start. The readiness check and Tick converge each dependency level.
+	for _, id := range resume {
+		m.enqueue(m.slot(id), id)
 	}
 	return nil
 }
@@ -392,7 +509,7 @@ func (m *Manager) Tick(now time.Time) {
 }
 func (m *Manager) tick(s *slot, row store.Service, now time.Time) {
 	st, d := StateOf(row), SpecOf(row)
-	if st.Observed == "unknown" || st.Pending != "" {
+	if m.closing.Load() || st.Observed == "unknown" || (st.busy() && !st.awaitingDependency()) {
 		return
 	}
 	if s.process != nil {
@@ -410,7 +527,7 @@ func (m *Manager) tick(s *slot, row store.Service, now time.Time) {
 						return err
 					}
 					v := StateOf(r)
-					if v.RunID != run {
+					if v.RunID != run || v.Observed != "running" {
 						return nil
 					}
 					old := v.Health
@@ -427,6 +544,9 @@ func (m *Manager) tick(s *slot, row store.Service, now time.Time) {
 		}
 	}
 	if d.Kind == "worker" && row.Desired == "running" && st.Observed == "backoff" && !st.RetryAt.After(now) {
+		if st.awaitingDependency() && m.DB.Update(func(tx *store.Tx) error { return ready(tx, d) }) != nil {
+			return
+		}
 		m.enqueue(s, row.ID)
 	}
 	if d.Kind != "job" || row.Desired != "enabled" || !now.UTC().Truncate(time.Minute).After(st.Cursor) {
@@ -447,6 +567,7 @@ func (m *Manager) tick(s *slot, row store.Service, now time.Time) {
 				}
 			} else if err := tx.Reserve(row.ID, key, row.Digest, "scheduler"); err == nil {
 				st.Action = "run"
+				st.LastRunID = ""
 				st.LogicalKey = key
 				launch = true
 			} else if !errors.Is(err, store.ErrDuplicate) {
@@ -462,12 +583,14 @@ func (m *Manager) tick(s *slot, row store.Service, now time.Time) {
 
 func (m *Manager) Shutdown() {
 	m.closing.Store(true)
-	m.slots.Range(func(_, value any) bool {
+	m.slots.Range(func(key, value any) bool {
 		s := value.(*slot)
 		s.Lock()
 		defer s.Unlock()
 		if s.process != nil {
-			_ = s.process.Stop(2 * time.Second)
+			if err := s.process.Stop(2 * time.Second); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				m.abandon(s, key.(string))
+			}
 		}
 		return true
 	})
