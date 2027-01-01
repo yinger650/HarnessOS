@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -56,3 +57,9 @@ class ObservabilityTest(unittest.TestCase):
         self.assertIn('HOS_T14_STEADY=1 go test', steps)
         self.assertIn('TestProcessGroupFixture', steps)
         self.assertIn(('metrics', 'TestProcessGroupFixture'), self.passed)
+
+    def test_exited_group_is_unavailable(self):
+        self.assertIn(('metrics', 'TestExitedPSFormat'), self.passed)
+        if sys.platform.startswith('linux'):
+            self.assertIn(('metrics', 'TestExitedBeforeReap'), self.passed)
+            self.assertIn(('metrics', 'TestProcStat'), self.passed)

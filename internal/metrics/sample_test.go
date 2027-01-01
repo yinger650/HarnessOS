@@ -119,12 +119,12 @@ func TestPSFormat(t *testing.T) {
 		"1:02.34": 62340 * time.Millisecond, "01:02:03": 3723 * time.Second,
 		"2-00:00:01.01": 48*time.Hour + 1010*time.Millisecond,
 	} {
-		row, err := parsePS(" 128 1 128 Tue Jun  2 02:00:00 2026 " + raw + " 1024 ")
+		row, err := parsePS(" 128 1 128 S+ Tue Jun  2 02:00:00 2026 " + raw + " 1024 ")
 		if err != nil || row.pid != 128 || row.ppid != 1 || row.pgid != 128 || row.cpu != want || row.rss != 1<<20 || row.start == "" {
 			t.Fatal(raw, row, err)
 		}
 	}
-	for _, bad := range []string{"", "10", "1 2 3 day month dd hh:mm:ss year bad 9", "1 2 3 day month dd hh:mm:ss year 1:01.00 -1"} {
+	for _, bad := range []string{"", "10", "1 2 3 S day month dd hh:mm:ss year bad 9", "1 2 3 S day month dd hh:mm:ss year 1:01.00 -1"} {
 		if _, err := parsePS(bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
@@ -333,4 +333,20 @@ input()
 		t.Fatalf("measured %+v process clock %.2f", got, expected)
 	}
 	t.Logf("measured %.2f process clock %.2f", *got.CpuPct, expected)
+}
+
+func TestExitedPSFormat(t *testing.T) {
+	for _, state := range []string{"Z", "Z+", "Zs+", "X"} {
+		p, err := parsePS("128 1 128 " + state + " Tue Jun  2 02:00:00 2026 0:00.00 0")
+		if err != nil || !p.unavailable || p.pid != 128 || p.pgid != 128 {
+			t.Errorf("unrecognized exit state %q", state)
+		}
+	}
+	// The remaining live members are still measurable as a partial group.
+	live := process{pid: 9, pgid: 9, rss: 1024, start: "parent"}
+	dead, _ := parsePS("10 9 9 Z+ Tue Jun  2 02:00:00 2026 0:02.34 50")
+	got := NewSampler().observe(9, time.Now(), []process{live, dead}, nil)
+	if got.Stale || got.Scope != "partial" || got.RssBytes == nil || *got.RssBytes != 1024 {
+		t.Fatalf("mixed group %+v", got)
+	}
 }

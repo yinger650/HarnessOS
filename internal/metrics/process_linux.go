@@ -89,5 +89,6 @@ func parseStat(raw string, hz, pageSize int64) (process, error) {
 	// utime + stime only. cutime/cstime would double-count children.
 	ticks := user + kernel
 	cpu := time.Duration(ticks/hz)*time.Second + time.Duration(ticks%hz)*time.Second/time.Duration(hz)
-	return process{pid: pid, ppid: ppid, pgid: pgid, start: fields[19], cpu: cpu, rss: pages * pageSize}, nil
+	return process{pid: pid, ppid: ppid, pgid: pgid, start: fields[19], cpu: cpu, rss: pages * pageSize,
+		unavailable: exited(fields[0])}, nil
 }

@@ -10,11 +10,17 @@ import (
 
 var errProcess = errors.New("invalid process counters")
 
+// Exited processes remain visible until their parent reaps them. BSD ps
+// appends flags to the state letter. Linux may expose dead tasks as X or x.
+func exited(state string) bool {
+	return len(state) > 0 && (state[0] == 'Z' || state[0] == 'X' || state[0] == 'x')
+}
+
 // parsePS decodes BSD ps with LC_ALL=C and no command, environment or arguments.
 // Keep the parser portable so Linux CI also replays macOS-format samples.
 func parsePS(raw string) (process, error) {
 	f := strings.Fields(raw)
-	if len(f) != 10 {
+	if len(f) < 4 {
 		return process{}, errProcess
 	}
 	pid, err1 := strconv.Atoi(f[0])
@@ -23,13 +29,20 @@ func parsePS(raw string) (process, error) {
 	if err1 != nil || err2 != nil || err3 != nil || pid <= 0 || ppid < 0 || pgid <= 0 {
 		return process{}, errProcess
 	}
-	p := process{pid: pid, ppid: ppid, pgid: pgid, start: strings.Join(f[3:8], " ")}
-	kb, err := strconv.ParseInt(f[9], 10, 64)
+	p := process{pid: pid, ppid: ppid, pgid: pgid, unavailable: exited(f[3])}
+	if p.unavailable {
+		return p, nil
+	}
+	if len(f) != 11 {
+		return p, errProcess
+	}
+	p.start = strings.Join(f[4:9], " ")
+	kb, err := strconv.ParseInt(f[10], 10, 64)
 	if err != nil || kb < 0 || kb > math.MaxInt64/1024 {
 		return p, errProcess
 	}
 	p.rss = kb * 1024
-	p.cpu, err = psTime(f[8])
+	p.cpu, err = psTime(f[9])
 	return p, err
 }
 
