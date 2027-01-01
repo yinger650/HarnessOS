@@ -1,0 +1,5 @@
+- kind: feature
+  behavior: 在临时 HOS_HOME 中通过真实 Chromium 和内嵌目录导入演示服务，检查启动、原生简报、日志和停止
+  sources: [web/live.mjs]
+  tests: [tests/test_host.py::test_live_catalog]
+  review: 只消费本次守护进程返回的回环链接，核对一次码清除和刷新登录，拒绝控制台错误及横向溢出。失败仅输出阶段，独立截图目录不得复用。此脚本依赖集成分支的三个二进制和嵌入资源。
