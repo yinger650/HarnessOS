@@ -4,6 +4,7 @@
 package onepage
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"reflect"
@@ -18,7 +19,7 @@ type Reader struct {
 	mu                                  sync.Mutex
 	service, run, path                  string
 	parent                              os.FileInfo
-	revision                            int64
+	revision, sequence                  int64
 	started, polled, received, observed time.Time
 	snapshot                            *contracts.Snapshot
 	freshness                           string
@@ -29,6 +30,42 @@ type Reader struct {
 // start to establish the first-frame deadline, even before a page exists.
 func New(serviceID, runID, path string, revision int64) *Reader {
 	return &Reader{service: serviceID, run: runID, path: path, revision: revision}
+}
+
+// Resume continues an adopted native run. A revision may span runs, but
+// only a matching service and run may supply a body or sequence baseline.
+// An unusable receipt cannot turn an already observed file into a heartbeat.
+func Resume(serviceID, runID, path string, prior contracts.Page) *Reader {
+	r := New(serviceID, runID, path, prior.Revision)
+	frame := prior.Snapshot
+	if prior.Source != "native" || frame == nil || frame.ServiceID != serviceID || frame.RunID != runID {
+		return r
+	}
+	r.sequence = frame.Sequence
+	r.invalid = true
+	if prior.ReceivedAt == nil {
+		return r
+	}
+	at, err := time.Parse(time.RFC3339Nano, *prior.ReceivedAt)
+	if err != nil {
+		return r
+	}
+	// Validate the persisted body under the current schema and detach the
+	// reader from any pointers shared with the caller's cache.
+	data, err := json.Marshal(frame)
+	if err != nil {
+		return r
+	}
+	saved, err := decode(data)
+	if err != nil {
+		return r
+	}
+	r.snapshot = saved
+	r.received, r.observed = at, at
+	r.freshness = prior.Freshness
+	r.invalid = prior.Freshness == "error"
+	r.final = prior.Freshness == "history"
+	return r
 }
 
 func terminal(state string, success bool) bool {
@@ -53,23 +90,24 @@ func (r *Reader) poll(now time.Time, final, success bool) bool {
 		r.invalid = true
 		return false
 	}
-	if prev := r.snapshot; prev != nil && next.Sequence <= prev.Sequence {
-		if !reflect.DeepEqual(prev, next) {
+	if next.Sequence <= r.sequence {
+		if !reflect.DeepEqual(r.snapshot, next) {
 			r.invalid = true
 		}
 		return false
 	}
 	r.invalid = false
 	r.snapshot = next
+	r.sequence = next.Sequence
 	r.received = now
 	return true
 }
 
-func (r *Reader) status(now time.Time) string {
+func (r *Reader) status(now time.Time, updated bool) string {
 	switch {
 	case r.final && !r.invalid:
 		return "history"
-	case !r.final && r.snapshot != nil && now.Sub(r.received) >= 90*time.Second:
+	case !r.final && !updated && r.snapshot != nil && (r.freshness == "stale" || now.Sub(r.received) >= 90*time.Second):
 		return "stale"
 	case r.invalid:
 		return "error"
@@ -105,7 +143,7 @@ func (r *Reader) Refresh(now time.Time, final bool, success bool) (contracts.Pag
 		updated = r.poll(now, final, success)
 	}
 	r.final = final
-	state := r.status(now)
+	state := r.status(now, updated)
 	changed := updated || state != r.freshness
 	if changed {
 		r.revision++
